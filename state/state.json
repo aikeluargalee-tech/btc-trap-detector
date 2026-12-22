@@ -2,8 +2,9 @@
   "active_severities": {
     "trap_15": "WARN"
   },
-  "last_run_utc": "2026-12-22T01:24:53.544185Z",
-  "pack_number": 2,
+  "last_run_utc": "2026-12-22T03:56:29.821595Z",
+  "macro_regime_posture": "BEAR_CAUTION",
+  "pack_number": 3,
   "sources_ok": {
     "candles_1d": true,
     "candles_4h": true,
@@ -11,5 +12,9 @@
     "okx_oi_4h": true,
     "sosovalue_etf": true
   },
-  "verdict": "CAUTION / TRAP WARNING"
+  "tactical_4h_verdict": "CLEAR",
+  "verdict": {
+    "macro_regime_posture": "BEAR_CAUTION",
+    "tactical_4h_verdict": "CLEAR"
+  }
 }
