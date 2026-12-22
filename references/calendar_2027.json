@@ -1,0 +1,345 @@
+{
+  "notes": "Verified against official schedules as of 2026-12-22: (1) FOMC 2027 revised tentative schedule (Federal Reserve press release 2026-11-12; Dec 2027 removed; Oct 26-27 is a Strategy Meeting with no scheduled rate vote; Nov 16-17 is the last rate decision of 2027); (2) NYSE/Nasdaq 2027 holidays + 2026-12-24 & 2027-11-26 13:00 ET early closes; (3) BLS 2027 CPI schedule (bls.gov/schedule/news_release/cpi.htm); (4) BLS 2027 Employment Situation / NFP official dates (replacing first-Friday heuristic for 2027); (5) BEA Personal Income & Outlays / PCE releases including 2027-01-28 (Dec 2026 ref, BEA 27-03). Always re-check agency sites before major trades since federal schedules can be revised.",
+  "fomc_decisions_et_1400": [
+    {
+      "date": "2027-01-27",
+      "label": "FOMC Rate Decision + Press Conf",
+      "sep": false,
+      "decision_expected": true
+    },
+    {
+      "date": "2027-03-17",
+      "label": "FOMC Rate Decision + SEP + Press Conf",
+      "sep": true,
+      "decision_expected": true
+    },
+    {
+      "date": "2027-04-28",
+      "label": "FOMC Rate Decision + Press Conf",
+      "sep": false,
+      "decision_expected": true
+    },
+    {
+      "date": "2027-06-09",
+      "label": "FOMC Rate Decision + SEP + Press Conf",
+      "sep": true,
+      "decision_expected": true
+    },
+    {
+      "date": "2027-07-28",
+      "label": "FOMC Rate Decision + Press Conf",
+      "sep": false,
+      "decision_expected": true
+    },
+    {
+      "date": "2027-09-15",
+      "label": "FOMC Rate Decision + SEP + Press Conf",
+      "sep": true,
+      "decision_expected": true
+    },
+    {
+      "date": "2027-10-27",
+      "label": "FOMC Strategy Meeting (no scheduled rate vote)",
+      "sep": false,
+      "decision_expected": false
+    },
+    {
+      "date": "2027-11-17",
+      "label": "FOMC Rate Decision + SEP + Press Conf",
+      "sep": true,
+      "decision_expected": true
+    }
+  ],
+  "nyse_holidays_closed": [
+    {
+      "date": "2026-12-25",
+      "label": "Christmas Day 2026"
+    },
+    {
+      "date": "2027-01-01",
+      "label": "New Year's Day 2027"
+    },
+    {
+      "date": "2027-01-18",
+      "label": "Martin Luther King, Jr. Day"
+    },
+    {
+      "date": "2027-02-15",
+      "label": "Washington's Birthday (Presidents' Day)"
+    },
+    {
+      "date": "2027-03-26",
+      "label": "Good Friday"
+    },
+    {
+      "date": "2027-05-31",
+      "label": "Memorial Day"
+    },
+    {
+      "date": "2027-06-18",
+      "label": "Juneteenth (Observed)"
+    },
+    {
+      "date": "2027-07-05",
+      "label": "Independence Day (Observed)"
+    },
+    {
+      "date": "2027-09-06",
+      "label": "Labor Day"
+    },
+    {
+      "date": "2027-11-25",
+      "label": "Thanksgiving Day"
+    },
+    {
+      "date": "2027-12-24",
+      "label": "Christmas Day (Observed)"
+    }
+  ],
+  "nyse_early_closes_1300_et": [
+    {
+      "date": "2026-12-24",
+      "label": "Christmas Eve 2026 (13:00 ET Early Close)"
+    },
+    {
+      "date": "2027-11-26",
+      "label": "Day After Thanksgiving (13:00 ET Early Close)"
+    }
+  ],
+  "custom_macro_events": [
+    {
+      "date": "2026-12-23",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays (PCE) \u2014 Scheduled Dec 23, 2026",
+      "blackout": true
+    },
+    {
+      "date": "2027-01-13",
+      "time_et": "08:30",
+      "label": "US CPI (Dec 2026 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-02-11",
+      "time_et": "08:30",
+      "label": "US CPI (Jan 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-03-10",
+      "time_et": "08:30",
+      "label": "US CPI (Feb 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-04-13",
+      "time_et": "08:30",
+      "label": "US CPI (Mar 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-05-12",
+      "time_et": "08:30",
+      "label": "US CPI (Apr 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-06-10",
+      "time_et": "08:30",
+      "label": "US CPI (May 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-07-14",
+      "time_et": "08:30",
+      "label": "US CPI (Jun 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-08-11",
+      "time_et": "08:30",
+      "label": "US CPI (Jul 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-09-14",
+      "time_et": "08:30",
+      "label": "US CPI (Aug 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-10-14",
+      "time_et": "08:30",
+      "label": "US CPI (Sep 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-11-10",
+      "time_et": "08:30",
+      "label": "US CPI (Oct 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-12-10",
+      "time_et": "08:30",
+      "label": "US CPI (Nov 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-01-28",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays / PCE (Dec 2026 ref, BEA 27-03)",
+      "blackout": true
+    },
+    {
+      "date": "2027-02-25",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays / PCE (Jan 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-03-31",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays / PCE (Feb 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-04-29",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays / PCE (Mar 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-05-27",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays / PCE (Apr 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-06-25",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays / PCE (May 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-07-29",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays / PCE (Jun 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-08-25",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays / PCE (Jul 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-09-30",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays / PCE (Aug 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-10-28",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays / PCE (Sep 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-11-24",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays / PCE (Oct 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-12-22",
+      "time_et": "08:30",
+      "label": "BEA Personal Income & Outlays / PCE (Nov 2027 ref)",
+      "blackout": true
+    },
+    {
+      "date": "2027-01-08",
+      "time_et": "08:30",
+      "kind": "nfp",
+      "label": "US NFP / Employment Situation (Dec 2026 ref, BLS)",
+      "blackout": true
+    },
+    {
+      "date": "2027-02-05",
+      "time_et": "08:30",
+      "kind": "nfp",
+      "label": "US NFP / Employment Situation (Jan 2027 ref, BLS)",
+      "blackout": true
+    },
+    {
+      "date": "2027-03-05",
+      "time_et": "08:30",
+      "kind": "nfp",
+      "label": "US NFP / Employment Situation (Feb 2027 ref, BLS)",
+      "blackout": true
+    },
+    {
+      "date": "2027-04-02",
+      "time_et": "08:30",
+      "kind": "nfp",
+      "label": "US NFP / Employment Situation (Mar 2027 ref, BLS)",
+      "blackout": true
+    },
+    {
+      "date": "2027-05-07",
+      "time_et": "08:30",
+      "kind": "nfp",
+      "label": "US NFP / Employment Situation (Apr 2027 ref, BLS)",
+      "blackout": true
+    },
+    {
+      "date": "2027-06-04",
+      "time_et": "08:30",
+      "kind": "nfp",
+      "label": "US NFP / Employment Situation (May 2027 ref, BLS)",
+      "blackout": true
+    },
+    {
+      "date": "2027-07-02",
+      "time_et": "08:30",
+      "kind": "nfp",
+      "label": "US NFP / Employment Situation (Jun 2027 ref, BLS)",
+      "blackout": true
+    },
+    {
+      "date": "2027-08-06",
+      "time_et": "08:30",
+      "kind": "nfp",
+      "label": "US NFP / Employment Situation (Jul 2027 ref, BLS)",
+      "blackout": true
+    },
+    {
+      "date": "2027-09-03",
+      "time_et": "08:30",
+      "kind": "nfp",
+      "label": "US NFP / Employment Situation (Aug 2027 ref, BLS)",
+      "blackout": true
+    },
+    {
+      "date": "2027-10-08",
+      "time_et": "08:30",
+      "kind": "nfp",
+      "label": "US NFP / Employment Situation (Sep 2027 ref, BLS)",
+      "blackout": true
+    },
+    {
+      "date": "2027-11-05",
+      "time_et": "08:30",
+      "kind": "nfp",
+      "label": "US NFP / Employment Situation (Oct 2027 ref, BLS)",
+      "blackout": true
+    },
+    {
+      "date": "2027-12-03",
+      "time_et": "08:30",
+      "kind": "nfp",
+      "label": "US NFP / Employment Situation (Nov 2027 ref, BLS)",
+      "blackout": true
+    }
+  ]
+}

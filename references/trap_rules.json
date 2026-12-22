@@ -1,0 +1,388 @@
+{
+  "schema_version": "1.1.0",
+  "series_title": "BTC Trap Detector (Standalone 1.0x Spot Edition)",
+  "updated_utc": "2026-12-22T00:00:00Z",
+  "mindset": "1.0x_spot_only",
+  "stop_loss_policy": "no_stop_loss_prescription_crowd_pocket_awareness_only",
+  "timezone_policy": "UTC_and_SGT_UTC+8_only_no_MYT",
+  "zero_fabrication_token": "DATA UNAVAILABLE \u2014 unverified",
+  "heuristic_notice": "Thresholds tagged confidence='heuristic' are working rules from the source Trap Series playbook, not statistically proven universal laws.",
+  "traps": [
+    {
+      "id": "trap_01",
+      "title": "The Fractal Trap (1H/4H Momentum Into Overhead 4H Resistance)",
+      "pillar": "Pillar 1: Chart & Timeframe",
+      "trap_type": "structural",
+      "mode": "AUTOMATED",
+      "confidence": "heuristic",
+      "thresholds": {
+        "wall_proximity_pct": 1.8,
+        "min_room_to_risk_ratio": 1.5,
+        "lookback_4h_bars": 60
+      },
+      "summary": "Recent strong upward 4H candle driving close into overhead 4H resistance shelf while structural downside to floor is far wider.",
+      "falsifier": "Completed 4H body close above overhead resistance shelf followed by a defended retest."
+    },
+    {
+      "id": "trap_02",
+      "title": "The Mid-Candle Illusion (Wicks vs. Completed Body Closes)",
+      "pillar": "Pillar 1: Chart & Timeframe",
+      "trap_type": "structural",
+      "mode": "AUTOMATED",
+      "confidence": "heuristic",
+      "thresholds": {
+        "rejection_wick_ratio_min": 0.45,
+        "shelf_buffer_pct": 0.25
+      },
+      "summary": "Closed 4H bar poked past a key 4H shelf but closed back inside with a long rejection wick (exploration vs. acceptance).",
+      "falsifier": "Subsequent completed 4H body close cleanly beyond the shelf with rejecting wick <= 35% of bar height."
+    },
+    {
+      "id": "trap_03",
+      "title": "The Bull Trap vs. True Breakout-and-Retest",
+      "pillar": "Pillar 1: Chart & Timeframe",
+      "trap_type": "adversarial",
+      "mode": "AUTOMATED",
+      "confidence": "heuristic",
+      "thresholds": {
+        "reentry_bars_max": 3,
+        "lookback_range_bars": 42
+      },
+      "summary": "4H breakout close above prior range ceiling followed within 1-3 bars by a 4H close back inside the old range (deviation/SFP).",
+      "falsifier": "Completed 4H close above ceiling plus lower-volume pullback holding old ceiling as new floor."
+    },
+    {
+      "id": "trap_04",
+      "title": "The Bear Trap & Panic-Sell Capitulation Spring",
+      "pillar": "Pillar 1: Chart & Timeframe",
+      "trap_type": "adversarial",
+      "mode": "AUTOMATED",
+      "confidence": "heuristic",
+      "thresholds": {
+        "reclaim_bars_max": 3,
+        "lookback_range_bars": 42,
+        "volume_spike_mult": 1.6
+      },
+      "summary": "Sharp intrabar or brief drop below 4H demand shelf that snaps back and closes above support (forced selling absorbed).",
+      "falsifier": "Clean 4H body close firmly below support followed by a failed underside retest."
+    },
+    {
+      "id": "trap_05",
+      "title": "The Unswept Magnet Trap (Front-Running Support Above Liquidation Band)",
+      "pillar": "Pillar 2: Liquidity & Heatmaps",
+      "trap_type": "adversarial",
+      "mode": "MANUAL_ONLY",
+      "confidence": "heuristic",
+      "thresholds": {
+        "near_band_min_pct": 0.5,
+        "near_band_max_pct": 4.0,
+        "pull_score_skew_ratio": 1.5
+      },
+      "summary": "Requires liquidation heatmap (no free CoinGlass API tier; per docs.coinglass.com, liquidation heatmaps/maps require Professional plan at $699/mo, not Hobbyist $29/mo). Check 24h/48h/3D map manually on the web UI.",
+      "falsifier": "Liquidation cluster swept and cleared followed by completed 1H/4H close back above shelf."
+    },
+    {
+      "id": "trap_06",
+      "title": "The Ghost Band Trap (Stale Multi-Week Overhead Short Clusters)",
+      "pillar": "Pillar 2: Liquidity & Heatmaps",
+      "trap_type": "data_illusion",
+      "mode": "MANUAL_ONLY",
+      "confidence": "heuristic",
+      "thresholds": {
+        "far_magnet_pct": 6.0
+      },
+      "summary": "Requires liquidation heatmap check (no free CoinGlass API tier; heatmaps require Professional API plan). Treat 7D/30D/90D overhead clusters >= 6% away as unverified far magnets.",
+      "falsifier": "Fresh 24h-48h cluster < 6% away paired with deeply negative funding, rising coin-unit OI, and spot buying."
+    },
+    {
+      "id": "trap_07",
+      "title": "Crowd Stop-Pocket Marker (Reframed Spot Awareness)",
+      "pillar": "Pillar 2: Liquidity & Heatmaps",
+      "trap_type": "structural",
+      "mode": "AUTOMATED",
+      "confidence": "heuristic",
+      "thresholds": {
+        "equal_low_tolerance_pct": 0.20,
+        "round_number_step_usd": 1000,
+        "round_proximity_pct": 0.35,
+        "cluster_proximity_pct": 1.0,
+        "lookback_4h_bars": 18
+      },
+      "summary": "Spot-only reframing: marks neat equal lows or round-number floors where other traders' leveraged stops likely cluster (no stop-loss advice).",
+      "falsifier": "Liquidity sweep cleanly clears below the equal lows and closes back above, or breaks down cleanly on 4H close."
+    },
+    {
+      "id": "trap_08",
+      "title": "The Spoofing & Mirage Wall Trap (L2 Order Book)",
+      "pillar": "Pillar 2: Liquidity & Heatmaps",
+      "trap_type": "adversarial",
+      "mode": "MANUAL_ONLY",
+      "confidence": "mechanic",
+      "thresholds": {},
+      "summary": "Resting L2 order-book depth can be cancelled rapidly and sits outside 4H closed-candle scope. Treat static wall screenshots as unverified.",
+      "falsifier": "Heavy executed candle volume absorbing supply/demand and locking a completed 4H close."
+    },
+    {
+      "id": "trap_09",
+      "title": "The Fake Deleveraging Trap (USD OI vs. BTC-Unit OI)",
+      "pillar": "Pillar 3: Derivatives & Flows",
+      "trap_type": "data_illusion",
+      "mode": "AUTOMATED",
+      "confidence": "mechanic",
+      "thresholds": {
+        "spot_drop_pct": -3.0,
+        "usd_oi_drop_pct": -1.5,
+        "coin_oi_flat_or_rising_pct": -1.0,
+        "genuine_flush_coin_oi_pct": -8.0,
+        "lookback_4h_bars": 6
+      },
+      "summary": "Flags selloffs where USD notional OI drops (price effect) while native coin-unit OI stays flat or rises. Uses OKX oiCcy directly and exact ratio (1+dUSD)/(1+dSpot)-1.",
+      "falsifier": "Native coin-unit OI contracts significantly (e.g., >= 8% over swing drop) alongside spot stabilization."
+    },
+    {
+      "id": "trap_10",
+      "title": "The Baseline Funding Rate Trap (+0.01%/8h Clamp Deadband)",
+      "pillar": "Pillar 3: Derivatives & Flows",
+      "trap_type": "data_illusion",
+      "mode": "AUTOMATED",
+      "confidence": "mechanic",
+      "thresholds": {
+        "neutral_low_8h": 3e-05,
+        "neutral_high_8h": 0.00015,
+        "upper_tail_8h": 0.0003,
+        "lower_tail_8h": -0.00015,
+        "persistence_settlements": 2
+      },
+      "summary": "Distinguishes routine +0.01%/8h clamp deadband from true tail extremes persisting >= 2 consecutive 8H settlements, paired with coin-unit OI direction. Clamp specs can vary by venue.",
+      "falsifier": "Extreme funding persists >= 2 settlements AND coin-unit OI is rising (crowding), rather than falling (exits)."
+    },
+    {
+      "id": "trap_11",
+      "title": "The Hollow Rally Trap (Short Covering vs. Spot Demand)",
+      "pillar": "Pillar 3: Derivatives & Flows",
+      "trap_type": "data_illusion",
+      "mode": "AUTOMATED",
+      "confidence": "heuristic",
+      "thresholds": {
+        "rally_pct_min": 2.5,
+        "coin_oi_drop_pct_max": -1.5,
+        "lookback_4h_bars": 3
+      },
+      "summary": "Sharp price bounce accompanied by falling native coin-unit OI (shorts covering/closing) rather than spot accumulation, heightened during RED ETF outflow regimes.",
+      "falsifier": "Pullback prints a completed 4H higher low supported by stabilizing/positive settled US ETF flows."
+    },
+    {
+      "id": "trap_12",
+      "title": "The Basis-Trade Unwind & T+1 ETF Lag Trap",
+      "pillar": "Pillar 3: Derivatives & Flows",
+      "trap_type": "data_illusion",
+      "mode": "AUTOMATED",
+      "confidence": "mechanic",
+      "thresholds": {
+        "red_streak_days": 3,
+        "heavy_outflow_usd": -250000000
+      },
+      "summary": "Tracks SoSoValue settled US Spot BTC ETF net flows, strictly flags null newest-row fields as 'T+1 Pending \u2014 unverified', and flags multi-day outflow streaks as real spot supply regardless of arbitrage motive.",
+      "falsifier": "2-3 consecutive settled T+1 sessions show redemptions slowing, flat, or flipping to net inflows."
+    },
+    {
+      "id": "trap_13",
+      "title": "The Weekend & Holiday Mirage Trap (Thin Liquidity)",
+      "pillar": "Pillar 4: Sessions & Behavior",
+      "trap_type": "calendar",
+      "mode": "AUTOMATED",
+      "confidence": "mechanic",
+      "thresholds": {
+        "move_pct_min": 1.8,
+        "volume_ratio_thin_max": 0.75
+      },
+      "summary": "Flags breakouts/sharp moves occurring during weekend offline institutional hours (Fri 21:00 UTC to Mon 08:00 UTC), NYSE holidays, or early-close afternoons.",
+      "falsifier": "Price holds the breakout/breakdown shelf through Monday London (08:00 UTC) and NY cash open (09:30 ET) on expanding volume."
+    },
+    {
+      "id": "trap_14",
+      "title": "The Macro Event Whipsaw Trap (FOMC / CPI / PCE / NFP / Expiry)",
+      "pillar": "Pillar 4: Sessions & Behavior",
+      "trap_type": "calendar",
+      "mode": "AUTOMATED",
+      "confidence": "mechanic",
+      "thresholds": {
+        "blackout_before_min": 30,
+        "blackout_after_min": 60
+      },
+      "summary": "DST-aware blackout check around 2027 FOMC rate decisions (Oct 26-27 strategy meeting excluded), official BLS 2027 CPI releases, scheduled BEA 2027 PCE releases, estimated 1st-Friday NFP, and last-Friday 08:00 UTC Deribit expiry.",
+      "falsifier": "First completed 4H candle close AFTER the blackout window ends with calm spread/range."
+    },
+    {
+      "id": "trap_15",
+      "title": "The 'Cheap Price' & Capital Paralysis Trap (Peak Anchoring)",
+      "pillar": "Pillar 4: Sessions & Behavior",
+      "trap_type": "cognitive",
+      "mode": "AUTOMATED",
+      "confidence": "heuristic",
+      "thresholds": {
+        "drawdown_from_90d_high_pct": -12.0,
+        "ma_lookback_1d": 200
+      },
+      "summary": "Warns against buying purely because BTC looks discounted off its 90D high while daily close sits below the 200-DMA or settled ETF regime is RED.",
+      "falsifier": "Settled ETF outflows halt (AMBER/GREEN) AND completed 4H reclaim/higher-low forms."
+    },
+    {
+      "id": "trap_16",
+      "title": "The Lagging Indicator & Confirmation FOMO Trap",
+      "pillar": "Pillar 4: Sessions & Behavior",
+      "trap_type": "cognitive",
+      "mode": "AUTOMATED",
+      "confidence": "heuristic",
+      "thresholds": {
+        "swing_spent_pct_min": 70.0,
+        "ema_fast": 9,
+        "ema_slow": 21,
+        "rsi_period": 14,
+        "rsi_confirm_level": 55.0
+      },
+      "summary": "Flags late alignment where 4H EMA 9>21 + RSI>55 + MACD>0 all turn bullish only after price already traversed >= 70% of the recent 4H range toward overhead resistance.",
+      "falsifier": "Fresh pullback to range support or confirmed breakout-and-retest resetting upside room."
+    },
+    {
+      "id": "b1_regime",
+      "title": "B1: Classical Projection Failure & Regime-Shift Monitor",
+      "pillar": "Methodology & Regime Filter",
+      "trap_type": "cognitive",
+      "mode": "AUTOMATED",
+      "confidence": "heuristic",
+      "thresholds": {
+        "atr_expansion_mult": 1.8,
+        "atr_period": 14,
+        "baseline_bars": 60
+      },
+      "summary": "Flags abnormal 4H volatility regime shifts (ATR spike vs. 60-bar median) where static trendlines, linear extrapolations, and frozen-regime chart prophecies break down.",
+      "falsifier": "Volatility compresses back toward baseline inside a defined horizontal range with explicit If-Then invalidation."
+    },
+    {
+      "id": "x1_euphoria_exit",
+      "title": "X1 (Bonus Blind-Spot Module): Bull-Top Euphoria & Round-Trip Caution",
+      "pillar": "Bonus Exit / Risk Module",
+      "trap_type": "cognitive",
+      "mode": "AUTOMATED",
+      "confidence": "heuristic",
+      "thresholds": {
+        "pct_above_200dma_min": 35.0,
+        "funding_upper_tail_8h": 0.0003
+      },
+      "summary": "Addresses the Trap Series blind spot on bull tops: warns against linear 'supercycle forever' greed when price stretches far above 200-DMA alongside elevated positive funding and rising coin-unit OI.",
+      "falsifier": "Healthy reset in funding and coin-unit OI while 1D/4H structure holds higher lows."
+    }
+  ],
+  "narrative_red_flags": [
+    {
+      "id": "b1_regime",
+      "label": "Prophecy / Linear Extrapolation",
+      "patterns": [
+        "guaranteed",
+        "all the way down",
+        "catching knives",
+        "definitely going to",
+        "black friday",
+        "black monday",
+        "100% confirmed",
+        "must crash to",
+        "must pump to",
+        "exact bottom",
+        "exact top",
+        "supercycle forever",
+        "never going below"
+      ]
+    },
+    {
+      "id": "trap_06",
+      "label": "Ghost Band / Guaranteed Short Squeeze",
+      "patterns": [
+        "short squeeze guaranteed",
+        "have to squeeze",
+        "market makers have to",
+        "magnet above",
+        "30-day heatmap",
+        "90-day heatmap",
+        "3-month heatmap",
+        "liquidity stacked at"
+      ]
+    },
+    {
+      "id": "trap_08",
+      "label": "Order-Book Mirage Wall Claim",
+      "patterns": [
+        "whale wall",
+        "buy wall",
+        "sell wall",
+        "unbreakable floor",
+        "massive bid wall",
+        "massive ask wall",
+        "order book shows"
+      ]
+    },
+    {
+      "id": "trap_09",
+      "label": "USD-OI Fake Deleveraging Headline",
+      "patterns": [
+        "billion in open interest wiped",
+        "billion oi wiped",
+        "leverage fully flushed",
+        "clean reset",
+        "oi flushed"
+      ]
+    },
+    {
+      "id": "trap_12",
+      "label": "Harmless Basis-Trade Excuse",
+      "patterns": [
+        "just basis trade",
+        "only basis trade",
+        "just arbitrage",
+        "harmless unwind",
+        "not bearish just arb",
+        "institutions aren't bearish"
+      ]
+    },
+    {
+      "id": "trap_15",
+      "label": "Peak-Anchoring Dip Buy",
+      "patterns": [
+        "it's cheap",
+        "huge discount",
+        "off the highs",
+        "how much lower",
+        "can't go much lower",
+        "easy buy",
+        "bargain",
+        "on sale"
+      ]
+    },
+    {
+      "id": "trap_16",
+      "label": "Stacked Lagging Indicator Call",
+      "patterns": [
+        "all indicators green",
+        "golden cross",
+        "rsi oversold",
+        "rsi overbought",
+        "macd flipped",
+        "5 indicators",
+        "five indicators",
+        "supertrend green"
+      ]
+    },
+    {
+      "id": "trap_14",
+      "label": "Macro Headline Reaction",
+      "patterns": [
+        "cpi just printed",
+        "pce just printed",
+        "fomc just dropped",
+        "powell just said",
+        "buy the news candle",
+        "sell the news candle"
+      ]
+    }
+  ]
+}
