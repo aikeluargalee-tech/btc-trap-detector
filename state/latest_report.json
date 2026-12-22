@@ -1,0 +1,283 @@
+{
+  "evaluated_at_utc": "2026-12-22T00:32:52.622883Z",
+  "verdict": "CAUTION / TRAP WARNING",
+  "spot_close_4h": 45047.52,
+  "etf_regime": {
+    "verdict": "UNVERIFIED",
+    "pending_t1": true,
+    "streak_days": 0,
+    "latest_settled_date": null,
+    "latest_settled_flow_usd": null,
+    "note": "DATA UNAVAILABLE \u2014 unverified (HTTPError: HTTP Error 401: Unauthorized)"
+  },
+  "sources_ok": {
+    "candles_4h": true,
+    "candles_1d": true,
+    "okx_oi_4h": true,
+    "okx_funding": true,
+    "sosovalue_etf": false
+  },
+  "triggered_ids": [
+    "trap_07",
+    "trap_15"
+  ],
+  "results": [
+    {
+      "id": "trap_01",
+      "status": "CLEAR",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "heuristic",
+      "evidence": "Closed 4H green surge (45047.52) sits 8.21% below 4H ceiling 48745.12 vs. 5.64% downside to floor 42507.00 (room/risk=1.46).",
+      "falsifier": "Completed 4H body close above ceiling plus defended retest.",
+      "metrics": {
+        "close": 45047.52,
+        "res_4h": 48745.12,
+        "sup_4h": 42507.0,
+        "dist_up_pct": 8.21,
+        "dist_dn_pct": 5.64,
+        "room_to_risk": 1.46
+      }
+    },
+    {
+      "id": "trap_02",
+      "status": "CLEAR",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "heuristic",
+      "evidence": "Latest completed 4H bar (45047.52) did not reject a key 42-bar shelf.",
+      "falsifier": "Subsequent 4H body close holding cleanly beyond the level (wick <= 35%).",
+      "metrics": {
+        "upper_wick_ratio": 0.254,
+        "lower_wick_ratio": 0.446
+      }
+    },
+    {
+      "id": "trap_03",
+      "status": "CLEAR",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "heuristic",
+      "evidence": "No failed 4H breakout re-entry around ceiling 47478.00.",
+      "falsifier": "Completed 4H close firmly back above ceiling followed by defended polarity retest.",
+      "metrics": {
+        "ceiling": 47478.0,
+        "last_close": 45047.52
+      }
+    },
+    {
+      "id": "trap_04",
+      "status": "CLEAR",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "heuristic",
+      "evidence": "No active sweep-and-reclaim spring around floor 42507.00.",
+      "falsifier": "Clean 4H body close below floor + failed underside retest.",
+      "metrics": {
+        "floor": 42507.0,
+        "last_close": 45047.52,
+        "vol_spike": false
+      }
+    },
+    {
+      "id": "trap_05",
+      "status": "MANUAL_ONLY",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "heuristic",
+      "evidence": "DATA UNAVAILABLE \u2014 CoinGlass liquidation heatmaps require Professional API tier ($699/mo); inspect 24h/48h/3D map manually.",
+      "falsifier": "Sweep cleared + closed reclaim.",
+      "metrics": {}
+    },
+    {
+      "id": "trap_06",
+      "status": "MANUAL_ONLY",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "heuristic",
+      "evidence": "DATA UNAVAILABLE \u2014 CoinGlass liquidation heatmaps require Professional API tier ($699/mo); discount 7D/30D/90D bands >=6% away.",
+      "falsifier": "Fresh <6% cluster + neg funding + rising coin OI.",
+      "metrics": {}
+    },
+    {
+      "id": "trap_07",
+      "status": "TRIGGERED",
+      "triggered": true,
+      "severity": "INFO",
+      "confidence": "heuristic",
+      "evidence": "Crowd stop-pocket awareness (no stop-loss prescribed): equal lows cluster near 44673-44712; sitting 0.11% above round $45,000",
+      "falsifier": "Sweep clears below cluster and reclaims, or price moves well away from the shelf.",
+      "metrics": {
+        "equal_low_cluster": [
+          44673.05,
+          44712.33
+        ],
+        "nearest_round": 45000,
+        "dist_round_pct": 0.11
+      }
+    },
+    {
+      "id": "trap_08",
+      "status": "MANUAL_ONLY",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "mechanic",
+      "evidence": "DATA UNAVAILABLE \u2014 live L2 order-book spoofing outside 4H closed-candle scope.",
+      "falsifier": "Executed candle volume absorption.",
+      "metrics": {}
+    },
+    {
+      "id": "trap_09",
+      "status": "CLEAR",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "mechanic",
+      "evidence": "24H spot -3.00%, OKX USD OI -0.93%, native BTC-unit OI +0.20% (ratio cross-check +2.14%). No fake-deleveraging divergence flagged.",
+      "falsifier": "Native coin-unit OI drops <= -8.0% on genuine flush.",
+      "metrics": {
+        "spot_pct": -3.0,
+        "usd_oi_pct": -0.93,
+        "native_coin_oi_pct": 0.2,
+        "implied_coin_oi_pct": 2.14,
+        "oi_coin_now": 31278.2
+      }
+    },
+    {
+      "id": "trap_10",
+      "status": "CLEAR",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "mechanic",
+      "evidence": "Latest funding -0.0017%/8h outside deadband but below persistent tail extremes (2 settlements).",
+      "falsifier": "Funding returns inside deadband OR coin-unit OI contracts (positions leaving).",
+      "metrics": {
+        "latest_funding_8h_pct": -0.0017,
+        "annualized_approx_pct": -1.86,
+        "oi_coin_trend": "FALLING (-2.25%)",
+        "in_deadband": false
+      }
+    },
+    {
+      "id": "trap_11",
+      "status": "CLEAR",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "heuristic",
+      "evidence": "12H spot -0.25%, OKX BTC-unit OI -2.11% (no short-covering hollow bounce flagged).",
+      "falsifier": "Pullback prints completed 4H higher low while settled US ETF flows stabilize/turn positive.",
+      "metrics": {
+        "spot_12h_pct": -0.25,
+        "coin_oi_12h_pct": -2.11,
+        "etf_regime": "UNVERIFIED"
+      }
+    },
+    {
+      "id": "trap_12",
+      "status": "UNVERIFIED",
+      "triggered": false,
+      "severity": "INFO",
+      "confidence": "mechanic",
+      "evidence": "DATA UNAVAILABLE \u2014 unverified (HTTPError: HTTP Error 401: Unauthorized) \u2014 never assume $0 flow.",
+      "falsifier": "Supply free SOSO_API_KEY and verify settled T+1 rows.",
+      "metrics": {
+        "verdict": "UNVERIFIED",
+        "pending_t1": true,
+        "streak_days": 0,
+        "latest_settled_date": null,
+        "latest_settled_flow_usd": null,
+        "note": "DATA UNAVAILABLE \u2014 unverified (HTTPError: HTTP Error 401: Unauthorized)"
+      }
+    },
+    {
+      "id": "trap_13",
+      "status": "CLEAR",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "mechanic",
+      "evidence": "Active weekday session (REGULAR_WEEKDAY); latest 4H move 0.52%.",
+      "falsifier": "Move survives Monday London (08:00 UTC) + NY open (09:30 ET) on expanding volume.",
+      "metrics": {
+        "weekend": false,
+        "holiday": {
+          "status": "REGULAR_WEEKDAY",
+          "is_holiday": false,
+          "is_early_close": false,
+          "label": null
+        },
+        "move_pct": 0.52,
+        "vol_ratio": 1.11
+      }
+    },
+    {
+      "id": "trap_14",
+      "status": "CLEAR",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "mechanic",
+      "evidence": "No scheduled FOMC/CPI/PCE/NFP/Deribit-expiry blackout active right now.",
+      "falsifier": "First completed 4H candle close AFTER blackout window finishes.",
+      "metrics": {
+        "active_blackouts": [],
+        "upcoming_24h": []
+      }
+    },
+    {
+      "id": "trap_15",
+      "status": "TRIGGERED",
+      "triggered": true,
+      "severity": "WARN",
+      "confidence": "heuristic",
+      "evidence": "Spot 45,048 is -48.39% off 90D high 87,279; 200-DMA=68,774; ETF regime=UNVERIFIED. Avoid anchoring to old peaks as 'cheap' while trend/flows remain weak.",
+      "falsifier": "Settled ETF outflows halt (AMBER/GREEN) AND completed 4H reclaim / higher low holds.",
+      "metrics": {
+        "spot": 45047.52,
+        "high_90d": 87278.54,
+        "drawdown_90d_pct": -48.39,
+        "sma200": 68773.51,
+        "etf_regime": "UNVERIFIED"
+      }
+    },
+    {
+      "id": "trap_16",
+      "status": "CLEAR",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "heuristic",
+      "evidence": "4H EMA9(45,550)>EMA21(45,831), RSI=41.9, MACD_hist=-212.3; price sits at 51.1% of 42-bar range [42,507\u201347,478].",
+      "falsifier": "Pullback toward structural support or clean breakout-and-retest resetting room.",
+      "metrics": {
+        "spent_range_pct": 51.1,
+        "rsi14": 41.9,
+        "macd_hist": -212.33,
+        "all_green": false
+      }
+    },
+    {
+      "id": "b1_regime",
+      "status": "CLEAR",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "heuristic",
+      "evidence": "4H ATR(14)=886.7 vs 60-bar median 1,011.1 (0.88x). Volatility within historical baseline.",
+      "falsifier": "ATR compresses back below 1.4x baseline inside defined range.",
+      "metrics": {
+        "atr": 886.7,
+        "median_atr": 1011.1,
+        "atr_ratio": 0.88
+      }
+    },
+    {
+      "id": "x1_euphoria_exit",
+      "status": "CLEAR",
+      "triggered": false,
+      "severity": "NONE",
+      "confidence": "heuristic",
+      "evidence": "Bonus exit-risk check: spot -34.5% vs 200-DMA (68,774), latest 8H funding -0.0017%.",
+      "falsifier": "Funding cools back into deadband or 4H/1D consolidates healthily.",
+      "metrics": {
+        "ext_above_200dma_pct": -34.5,
+        "latest_funding_8h_pct": -0.0017
+      }
+    }
+  ]
+}
