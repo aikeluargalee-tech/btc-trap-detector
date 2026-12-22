@@ -626,17 +626,25 @@ def build_upgrade_conditions(
         cfg = cfg_map.get(tid, {})
 
         if tid == "trap_07":
+            cluster = m.get("equal_low_cluster")
+            c_close = c4h_close
+            dist_cluster_pct = (
+                round(abs(c_close - cluster[0]) / c_close * 100.0, 2)
+                if (cluster and c_close)
+                else None
+            )
             tactical.append({
                 "flag_id": "trap_07",
                 "direction": "CLEAR",
                 "metric": "dist_round_pct",
-                "target_condition": "abs(dist_round_pct) > threshold OR closed_4h_reclaim_above_cluster",
+                "target_condition": "(close < nearest_round OR dist_round_pct > round_proximity_pct) AND dist_to_cluster_pct > cluster_proximity_pct",
                 "threshold_pct": cfg.get("round_proximity_pct", 0.35),
                 "cluster_proximity_pct": cfg.get("cluster_proximity_pct", 1.0),
                 "numeric_reference": {
-                    "equal_low_cluster": list(m["equal_low_cluster"]) if m.get("equal_low_cluster") else None,
+                    "equal_low_cluster": list(cluster) if cluster else None,
                     "nearest_round": m.get("nearest_round"),
                     "dist_round_pct": m.get("dist_round_pct"),
+                    "dist_to_cluster_pct": dist_cluster_pct,
                 },
                 "already_met": False,
             })

@@ -183,6 +183,40 @@ def _format_upgrade_conditions_md(uc: dict) -> list[str]:
     return lines
 
 
+def _format_upgrade_conditions_html(uc: dict) -> str:
+    items: list[str] = []
+    for scope, label in (("tactical_4h", "Tactical 4H"), ("macro_regime", "Macro Regime")):
+        for item in uc.get(scope) or []:
+            fid = _esc_html(item.get("flag_id", "?"))
+            if "sub_conditions" in item:
+                for sc in item["sub_conditions"]:
+                    mark = "✅ MET" if sc.get("already_met") else "⏳ UNMET"
+                    extra = (
+                        f" (level={sc['level']:,.2f}, {int(sc['lookback_bars'])}-bar)"
+                        if sc.get("level") is not None
+                        else f" (current={_esc_html(sc.get('current'))})"
+                    )
+                    items.append(
+                        f"<li>[{_esc_html(label)}] <code>{fid}</code> · <code>{_esc_html(sc['check'])}</code>: "
+                        f"{mark} — required <code>{_esc_html(sc['required'])}</code>{extra}</li>"
+                    )
+            else:
+                mark = "✅ MET" if item.get("already_met") else "⏳ UNMET"
+                items.append(
+                    f"<li>[{_esc_html(label)}] <code>{fid}</code>: {mark} — "
+                    f"<code>{_esc_html(item.get('target_condition', ''))}</code></li>"
+                )
+    if not items:
+        return ""
+    return (
+        '<section class="card" aria-label="Upgrade and clear conditions">'
+        '<div class="kpi-label">Upgrade / Clear Conditions (Deterministic)</div>'
+        '<ul style="margin:0.4rem 0 0;padding-inline-start:1.2rem;font-size:0.86rem;">'
+        + "".join(items)
+        + "</ul></section>"
+    )
+
+
 def build_markdown(report: dict) -> str:
     f = _extract_summary_fields(report)
     feed_str = " · ".join(f"{'✅' if ok else '❌'} {label}" for label, ok in f["feeds"])
@@ -398,12 +432,7 @@ def build_html(report: dict) -> str:
         <div class="kpi-sub">{_esc_html(f["verdict_help"])}</div>
       </div>"""
 
-    uc_md_lines = _format_upgrade_conditions_md(f["upgrade_conditions"])
-    if uc_md_lines:
-        uc_items = "".join(f"<li>{_esc_html(line[2:])}</li>" for line in uc_md_lines)
-        uc_html = f'<section class="card" aria-label="Upgrade and clear conditions"><div class="kpi-label">Upgrade / Clear Conditions (Deterministic)</div><ul style="margin:0.4rem 0 0;padding-inline-start:1.2rem;font-size:0.86rem;">{uc_items}</ul></section>'
-    else:
-        uc_html = ""
+    uc_html = _format_upgrade_conditions_html(f["upgrade_conditions"])
 
     return f"""<!doctype html>
 <html lang="en">

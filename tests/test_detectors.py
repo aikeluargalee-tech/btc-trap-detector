@@ -19,6 +19,7 @@ from scripts.detectors import (
     detect_trap_01,
     detect_trap_03,
     detect_trap_04,
+    detect_trap_07_crowd_pocket,
     detect_trap_09,
     detect_trap_10,
     detect_trap_11,
@@ -248,6 +249,18 @@ class TestTrapDetector(unittest.TestCase):
         self.assertEqual(reg_hol["expected_latest_trading_day"], "2027-01-15")
         self.assertEqual(reg_hol["lag_trading_days"], 0)
 
+        # Late-Dec 2026 NYSE sessions: Dec 24 early close + Dec 25 Christmas closed
+        etf_xmas = {
+            "ok": True,
+            "pending_t1": False,
+            "newest_date": "2026-12-24",
+            "settled_rows": [{"date": "2026-12-24", "total_net_inflow": 25e6}],
+        }
+        reg_xmas = compute_etf_regime(etf_xmas, cfg, cal_data=self.cal, now_utc=datetime(2026, 12, 26, 1, 0, tzinfo=timezone.utc))
+        self.assertFalse(reg_xmas["pending_t1"])
+        self.assertEqual(reg_xmas["expected_latest_trading_day"], "2026-12-24")
+        self.assertEqual(reg_xmas["lag_trading_days"], 0)
+
     def _build_pack2_like_snapshot(self, etf_override=None, oi_override=None, funding_override=None):
         c4h = _mk_candles([45047.52] * 65)
         # Create equal-low pocket near 44673-44712 below 45047.52 and ceiling 47478 in trap_03 slice
@@ -355,6 +368,28 @@ class TestTrapDetector(unittest.TestCase):
         self.assertNotIn("outflows halt", t15_res["falsifier"].lower())
         self.assertIn("47,478.00", t15_res["falsifier"])
         self.assertIn("GREEN", t15_res["falsifier"])
+
+        # Directional edge check: dip to $44,820 (-0.40% below $45,000) MUST keep trap_07 TRIGGERED
+        c4h_dip = _mk_candles([45500.0] * 25)
+        c4h_dip[-3]["low"] = 44673.05
+        c4h_dip[-2]["low"] = 44712.33
+        c4h_dip[-1]["close"] = 44820.0
+        c4h_dip[-1]["low"] = 44800.0
+        r07_dip = detect_trap_07_crowd_pocket(
+            c4h_dip,
+            {"equal_low_tolerance_pct": 0.20, "round_number_step_usd": 1000, "round_proximity_pct": 0.35, "cluster_proximity_pct": 1.0, "lookback_4h_bars": 18},
+        )
+        self.assertTrue(r07_dip["triggered"])
+        t07_uc = next(x for x in uc["tactical_4h"] if x["flag_id"] == "trap_07")
+        self.assertIn("AND dist_to_cluster_pct > cluster_proximity_pct", t07_uc["target_condition"])
+        self.assertIsNotNone(t07_uc["numeric_reference"]["dist_to_cluster_pct"])
+
+        # HTML Upgrade / Clear Conditions uses <code> tags, never raw markdown backticks
+        from scripts.render_summary import build_html
+        html_out = build_html(rep)
+        self.assertIn("<code>trap_07</code>", html_out)
+        uc_section = html_out.split('aria-label="Upgrade and clear conditions"', 1)[1].split("</section>", 1)[0]
+        self.assertNotIn("`", uc_section)
 
 
 if __name__ == "__main__":
