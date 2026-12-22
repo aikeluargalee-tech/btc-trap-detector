@@ -2,12 +2,51 @@
 from __future__ import annotations
 
 import statistics
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from .timeutil import active_macro_events, check_holiday_status, is_weekend_thin_window
+from .timeutil import (
+    active_macro_events,
+    check_holiday_status,
+    count_nyse_trading_days_between,
+    expected_latest_nyse_trading_day,
+    is_weekend_thin_window,
+)
 
 UNAVAILABLE = "DATA UNAVAILABLE — unverified"
+MACRO_IDS = frozenset({"trap_15", "x1_euphoria_exit"})
+TACTICAL_4H_IDS = frozenset({
+    "trap_01", "trap_02", "trap_03", "trap_04", "trap_07",
+    "trap_09", "trap_10", "trap_11", "trap_12", "trap_13",
+    "trap_14", "trap_16", "b1_regime",
+})
+
+
+def _ema_operator(ema9: float, ema21: float) -> str:
+    if ema9 > ema21:
+        return ">"
+    if ema9 < ema21:
+        return "<"
+    return "=="
+
+
+def _format_trap_16_evidence(
+    ema9: float,
+    ema21: float,
+    rsi: float,
+    macd_h: float,
+    spent_pct: float,
+    sup_low: float,
+    res_high: float,
+    lb: int,
+    triggered: bool,
+) -> str:
+    op = _ema_operator(ema9, ema21)
+    base = (
+        f"4H EMA9({ema9:,.0f}){op}EMA21({ema21:,.0f}), RSI={rsi:.1f}, MACD_hist={macd_h:+.1f}; "
+        f"price sits at {spent_pct:.1f}% of {lb}-bar range [{sup_low:,.0f}–{res_high:,.0f}]."
+    )
+    return base + (" LAGGING CONFIRMATION FOMO: redundant oscillators aligned near overhead ceiling." if triggered else "")
 
 
 def _ema(values: List[float], period: int) -> List[float]:
@@ -77,12 +116,35 @@ def _find_4h_shelves(candles_4h: List[Dict[str, float]], lookback: int = 42) -> 
     return max(c["high"] for c in window), min(c["low"] for c in window)
 
 
-def compute_etf_regime(etf_data: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, Any]:
+def compute_etf_regime(
+    etf_data: Dict[str, Any],
+    cfg: Dict[str, Any],
+    cal_data: Optional[Dict[str, Any]] = None,
+    now_utc: Optional[datetime] = None,
+) -> Dict[str, Any]:
     if not etf_data.get("ok"):
-        return {"verdict": "UNVERIFIED", "pending_t1": True, "streak_days": 0, "latest_settled_date": None, "latest_settled_flow_usd": None, "note": etf_data.get("error", UNAVAILABLE)}
+        return {
+            "verdict": "UNVERIFIED",
+            "pending_t1": True,
+            "expected_latest_trading_day": None,
+            "lag_trading_days": None,
+            "streak_days": 0,
+            "latest_settled_date": None,
+            "latest_settled_flow_usd": None,
+            "note": etf_data.get("error", UNAVAILABLE),
+        }
     settled = etf_data.get("settled_rows", [])
     if not settled:
-        return {"verdict": "UNVERIFIED", "pending_t1": True, "streak_days": 0, "latest_settled_date": None, "latest_settled_flow_usd": None, "note": UNAVAILABLE}
+        return {
+            "verdict": "UNVERIFIED",
+            "pending_t1": True,
+            "expected_latest_trading_day": None,
+            "lag_trading_days": None,
+            "streak_days": 0,
+            "latest_settled_date": None,
+            "latest_settled_flow_usd": None,
+            "note": UNAVAILABLE,
+        }
     red_streak = cfg.get("red_streak_days", 3)
     heavy_outflow = cfg.get("heavy_outflow_usd", -250_000_000)
     outflow_streak = inflow_streak = 0
@@ -100,43 +162,101 @@ def compute_etf_regime(etf_data: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[st
             break
     latest = settled[-1]
     latest_flow = float(latest["total_net_inflow"])
+    latest_settled_str = latest.get("date")
+    blank_newest = bool(etf_data.get("pending_t1", False))
+
+    expected_d: Optional[date] = None
+    lag_days: Optional[int] = None
+    if cal_data is not None and now_utc is not None:
+        expected_d = expected_latest_nyse_trading_day(
+            now_utc,
+            cal_data,
+            cutoff_hour_et=int(cfg.get("settlement_cutoff_hour_et", 20)),
+            cutoff_min_et=int(cfg.get("settlement_cutoff_minute_et", 0)),
+            early_cutoff_hour_et=int(cfg.get("early_close_cutoff_hour_et", 17)),
+            early_cutoff_min_et=int(cfg.get("early_close_cutoff_minute_et", 0)),
+        )
+        if expected_d is not None and latest_settled_str:
+            try:
+                latest_d = date.fromisoformat(str(latest_settled_str))
+                lag_days = count_nyse_trading_days_between(latest_d, expected_d, cal_data)
+            except Exception:
+                lag_days = None
+
+    is_lagged = bool(lag_days is not None and lag_days > 0)
+    pending_t1 = blank_newest or is_lagged
+    if is_lagged and blank_newest:
+        unit = "day" if lag_days == 1 else "days"
+        note = (
+            f"T+1 Pending — unverified (blank newest row {etf_data.get('newest_date')}; "
+            f"latest settled {latest_settled_str}; expected {expected_d.isoformat()}; lag={lag_days} trading {unit})"
+        )
+    elif is_lagged and expected_d is not None:
+        unit = "day" if lag_days == 1 else "days"
+        note = (
+            f"T+1 Pending — unverified (latest settled {latest_settled_str}; "
+            f"expected {expected_d.isoformat()}; lag={lag_days} trading {unit})"
+        )
+    elif blank_newest:
+        note = "T+1 Pending — unverified on newest row"
+    elif expected_d is not None:
+        note = f"Settled (up to date vs NYSE {expected_d.isoformat()})"
+    else:
+        note = "Settled"
+
     verdict = "RED" if (outflow_streak >= red_streak or latest_flow <= heavy_outflow) else ("GREEN" if inflow_streak >= 2 else "AMBER")
     return {
         "verdict": verdict,
-        "pending_t1": bool(etf_data.get("pending_t1", False)),
+        "pending_t1": pending_t1,
         "newest_row_date": etf_data.get("newest_date"),
-        "latest_settled_date": latest.get("date"),
+        "latest_settled_date": latest_settled_str,
         "latest_settled_flow_usd": round(latest_flow, 2),
+        "expected_latest_trading_day": expected_d.isoformat() if expected_d else None,
+        "lag_trading_days": lag_days,
         "outflow_streak_days": outflow_streak,
         "inflow_streak_days": inflow_streak,
-        "note": "T+1 Pending — unverified on newest row" if etf_data.get("pending_t1") else "Settled",
+        "note": note,
     }
 
 
 def detect_trap_01(c4h: List[Dict], cfg: Dict) -> Dict:
-    if len(c4h) < cfg.get("lookback_4h_bars", 60) + 1:
-        return _res("trap_01", "UNVERIFIED", False, "NONE", "heuristic", UNAVAILABLE, "Need >=61 closed 4H bars.")
+    lb = int(cfg.get("lookback_4h_bars", 60))
+    if len(c4h) < lb + 1:
+        return _res("trap_01", "UNVERIFIED", False, "NONE", "heuristic", UNAVAILABLE, f"Need >={lb + 1} closed 4H bars.")
     last = c4h[-1]
-    res_high, sup_low = _find_4h_shelves(c4h, cfg.get("lookback_4h_bars", 60))
+    res_high, sup_low = _find_4h_shelves(c4h, lb)
     dist_up = ((res_high - last["close"]) / last["close"]) * 100.0
     dist_dn = ((last["close"] - sup_low) / last["close"]) * 100.0
     green_surge = last["close"] > last["open"] and ((last["close"] - last["open"]) / last["open"]) * 100.0 >= 1.2
     ratio = (dist_up / dist_dn) if dist_dn > 0 else 99.0
     triggered = bool(green_surge and 0.0 <= dist_up <= cfg.get("wall_proximity_pct", 1.8) and ratio < (1.0 / cfg.get("min_room_to_risk_ratio", 1.5)))
-    ev = f"Closed 4H green surge ({last['close']:.2f}) sits {dist_up:.2f}% below 4H ceiling {res_high:.2f} vs. {dist_dn:.2f}% downside to floor {sup_low:.2f} (room/risk={ratio:.2f})."
-    return _res("trap_01", "TRIGGERED" if triggered else "CLEAR", triggered, "WARN" if triggered else "NONE", "heuristic", ev,
-                "Completed 4H body close above ceiling plus defended retest.",
-                {"close": last["close"], "res_4h": res_high, "sup_4h": sup_low, "dist_up_pct": round(dist_up, 2), "dist_dn_pct": round(dist_dn, 2), "room_to_risk": round(ratio, 2)})
+    bar_desc = "green surge" if green_surge else "bar"
+    ev = f"Closed 4H {bar_desc} ({last['close']:.2f}) sits {dist_up:.2f}% below {lb}-bar 4H ceiling {res_high:.2f} vs. {dist_dn:.2f}% downside to {lb}-bar floor {sup_low:.2f} (room/risk={ratio:.2f})."
+    return _res(
+        "trap_01", "TRIGGERED" if triggered else "CLEAR", triggered, "WARN" if triggered else "NONE", "heuristic", ev,
+        f"Completed 4H body close above {lb}-bar ceiling ({res_high:.2f}) plus defended retest.",
+        {
+            "close": last["close"],
+            "res_4h": res_high,
+            "res_4h_lookback_bars": lb,
+            "sup_4h": sup_low,
+            "sup_4h_lookback_bars": lb,
+            "dist_up_pct": round(dist_up, 2),
+            "dist_dn_pct": round(dist_dn, 2),
+            "room_to_risk": round(ratio, 2),
+        },
+    )
 
 
 def detect_trap_02(c4h: List[Dict], cfg: Dict) -> Dict:
-    if len(c4h) < 43:
-        return _res("trap_02", "UNVERIFIED", False, "NONE", "heuristic", UNAVAILABLE, "Need >=43 closed 4H bars.")
+    lb = int(cfg.get("lookback_range_bars", 42))
+    if len(c4h) < lb + 1:
+        return _res("trap_02", "UNVERIFIED", False, "NONE", "heuristic", UNAVAILABLE, f"Need >={lb + 1} closed 4H bars.")
     last = c4h[-1]
-    res_high, sup_low = _find_4h_shelves(c4h, 42)
+    res_high, sup_low = _find_4h_shelves(c4h, lb)
     rng = last["high"] - last["low"]
     if rng <= 0:
-        return _res("trap_02", "CLEAR", False, "NONE", "heuristic", "Zero-range bar.", "N/A")
+        return _res("trap_02", "CLEAR", False, "NONE", "heuristic", "Zero-range bar.", "N/A", {"shelf_lookback_bars": lb})
     upper_wick = last["high"] - max(last["open"], last["close"])
     lower_wick = min(last["open"], last["close"]) - last["low"]
     wick_min = cfg.get("rejection_wick_ratio_min", 0.45)
@@ -144,49 +264,59 @@ def detect_trap_02(c4h: List[Dict], cfg: Dict) -> Dict:
     poked_dn_rejected = last["low"] < sup_low and last["close"] > sup_low and (lower_wick / rng) >= wick_min
     triggered = poked_up_rejected or poked_dn_rejected
     if poked_up_rejected:
-        ev = f"4H bar poked above ceiling {res_high:.2f} (high {last['high']:.2f}) then closed back below at {last['close']:.2f} (upper wick {upper_wick/rng*100:.0f}%)."
+        ev = f"4H bar poked above {lb}-bar ceiling {res_high:.2f} (high {last['high']:.2f}) then closed back below at {last['close']:.2f} (upper wick {upper_wick/rng*100:.0f}%)."
     elif poked_dn_rejected:
-        ev = f"4H bar swept below floor {sup_low:.2f} (low {last['low']:.2f}) then closed back above at {last['close']:.2f} (lower wick {lower_wick/rng*100:.0f}%)."
+        ev = f"4H bar swept below {lb}-bar floor {sup_low:.2f} (low {last['low']:.2f}) then closed back above at {last['close']:.2f} (lower wick {lower_wick/rng*100:.0f}%)."
     else:
-        ev = f"Latest completed 4H bar ({last['close']:.2f}) did not reject a key 42-bar shelf."
+        ev = f"Latest completed 4H bar ({last['close']:.2f}) did not reject a key {lb}-bar shelf."
     return _res("trap_02", "TRIGGERED" if triggered else "CLEAR", triggered, "INFO" if triggered else "NONE", "heuristic", ev,
                 "Subsequent 4H body close holding cleanly beyond the level (wick <= 35%).",
-                {"upper_wick_ratio": round(upper_wick / rng, 3), "lower_wick_ratio": round(lower_wick / rng, 3)})
+                {"upper_wick_ratio": round(upper_wick / rng, 3), "lower_wick_ratio": round(lower_wick / rng, 3), "shelf_lookback_bars": lb})
 
 
 def detect_trap_03(c4h: List[Dict], cfg: Dict) -> Dict:
-    lb, max_bars = cfg.get("lookback_range_bars", 42), cfg.get("reentry_bars_max", 3)
+    lb, max_bars = int(cfg.get("lookback_range_bars", 42)), int(cfg.get("reentry_bars_max", 3))
+    offset_bars = max_bars + 1
     if len(c4h) < lb + max_bars + 2:
-        return _res("trap_03", "UNVERIFIED", False, "NONE", "heuristic", UNAVAILABLE, "Need >=47 closed 4H bars.")
-    ref_slice = c4h[-(lb + max_bars + 1):-(max_bars + 1)]
+        return _res("trap_03", "UNVERIFIED", False, "NONE", "heuristic", UNAVAILABLE, f"Need >={lb + max_bars + 2} closed 4H bars.")
+    ref_slice = c4h[-(lb + offset_bars):-offset_bars]
     ceiling = max(c["high"] for c in ref_slice)
-    recent = c4h[-(max_bars + 1):-1]
+    recent = c4h[-offset_bars:-1]
     last = c4h[-1]
     triggered = bool(any(c["close"] > ceiling for c in recent) and last["close"] < ceiling)
-    ev = f"Bull trap / SFP: prior 4H close broke above ceiling {ceiling:.2f}, then latest 4H closed back inside at {last['close']:.2f}." if triggered else f"No failed 4H breakout re-entry around ceiling {ceiling:.2f}."
+    ev = (
+        f"Bull trap / SFP: prior 4H close broke above {lb}-bar ceiling (excl. last {offset_bars} bars) {ceiling:.2f}, then latest 4H closed back inside at {last['close']:.2f}."
+        if triggered else
+        f"No failed 4H breakout re-entry around {lb}-bar ceiling (excl. last {offset_bars} bars) {ceiling:.2f}."
+    )
     return _res("trap_03", "TRIGGERED" if triggered else "CLEAR", triggered, "HIGH" if triggered else "NONE", "heuristic", ev,
-                "Completed 4H close firmly back above ceiling followed by defended polarity retest.",
-                {"ceiling": ceiling, "last_close": last["close"]})
+                f"Completed 4H close firmly back above {lb}-bar ceiling ({ceiling:.2f}) followed by defended polarity retest.",
+                {"ceiling": ceiling, "ceiling_lookback_bars": lb, "range_offset_bars": offset_bars, "last_close": last["close"]})
 
 
 def detect_trap_04(c4h: List[Dict], cfg: Dict) -> Dict:
-    lb, max_bars = cfg.get("lookback_range_bars", 42), cfg.get("reclaim_bars_max", 3)
+    lb, max_bars = int(cfg.get("lookback_range_bars", 42)), int(cfg.get("reclaim_bars_max", 3))
+    offset_bars = max_bars + 1
     if len(c4h) < lb + max_bars + 2:
-        return _res("trap_04", "UNVERIFIED", False, "NONE", "heuristic", UNAVAILABLE, "Need >=47 closed 4H bars.")
-    ref_slice = c4h[-(lb + max_bars + 1):-(max_bars + 1)]
+        return _res("trap_04", "UNVERIFIED", False, "NONE", "heuristic", UNAVAILABLE, f"Need >={lb + max_bars + 2} closed 4H bars.")
+    ref_slice = c4h[-(lb + offset_bars):-offset_bars]
     floor = min(c["low"] for c in ref_slice)
     avg_vol = statistics.mean(c["volume"] for c in ref_slice) or 1.0
-    recent = c4h[-(max_bars + 1):]
+    recent = c4h[-offset_bars:]
     last = c4h[-1]
     flushed_below = any(c["low"] < floor for c in recent)
     vol_spike = any(c["volume"] >= avg_vol * cfg.get("volume_spike_mult", 1.6) for c in recent)
     reclaimed = last["close"] > floor and (last["low"] < floor or any(c["close"] < floor for c in recent[:-1]))
     triggered = bool(flushed_below and reclaimed)
     sev = "WARN" if (triggered and vol_spike) else ("INFO" if triggered else "NONE")
-    ev = f"Bear-trap spring detected: sweep below floor {floor:.2f} reclaimed on 4H close {last['close']:.2f} (vol_spike={vol_spike})." if triggered else f"No active sweep-and-reclaim spring around floor {floor:.2f}."
+    ev = (
+        f"Bear-trap spring detected: sweep below {lb}-bar floor (excl. last {offset_bars} bars) {floor:.2f} reclaimed on 4H close {last['close']:.2f} (vol_spike={vol_spike})."
+        if triggered else
+        f"No active sweep-and-reclaim spring around {lb}-bar floor (excl. last {offset_bars} bars) {floor:.2f}."
+    )
     return _res("trap_04", "TRIGGERED" if triggered else "CLEAR", triggered, sev, "heuristic", ev,
-                "Clean 4H body close below floor + failed underside retest.",
-                {"floor": floor, "last_close": last["close"], "vol_spike": vol_spike})
+                f"Clean 4H body close below {lb}-bar floor ({floor:.2f}) + failed underside retest.",
+                {"floor": floor, "floor_lookback_bars": lb, "range_offset_bars": offset_bars, "last_close": last["close"], "vol_spike": vol_spike})
 
 
 def detect_trap_07_crowd_pocket(c4h: List[Dict], cfg: Dict) -> Dict:
@@ -280,10 +410,21 @@ def detect_trap_12(etf_regime: Dict) -> Dict:
         return _res("trap_12", "UNVERIFIED", False, "INFO", "mechanic", f"{etf_regime.get('note', UNAVAILABLE)} — never assume $0 flow.", "Supply free SOSO_API_KEY and verify settled T+1 rows.", etf_regime)
     triggered = (v == "RED")
     sev = "VETO" if triggered else ("INFO" if pending else "NONE")
+    lag_days = etf_regime.get("lag_trading_days")
+    exp_day = etf_regime.get("expected_latest_trading_day")
+    if lag_days and lag_days > 0 and exp_day:
+        unit = "day" if lag_days == 1 else "days"
+        t1_msg = f"T+1 Pending — unverified: expected NYSE session {exp_day} not yet settled (lag={lag_days} trading {unit}; never assume $0 flow)."
+    elif pending:
+        t1_msg = f"Newest row {etf_regime.get('newest_row_date')} is T+1 Pending — unverified (never assume $0 flow)."
+    elif exp_day:
+        t1_msg = f"Up to date vs expected NYSE session {exp_day}; no unsettled T+1 lag detected."
+    else:
+        t1_msg = "No unsettled T+1 blank detected."
     ev = (
         f"Settled US Spot BTC ETF regime={v} (latest settled {etf_regime.get('latest_settled_date')}: ${etf_regime.get('latest_settled_flow_usd', 0):,.0f}; outflow_streak={etf_regime.get('outflow_streak_days', 0)}d). "
         + ("Motive-agnostic rule: real spot outflows require real spot buyers. " if triggered else "")
-        + (f"Newest row {etf_regime.get('newest_row_date')} is T+1 Pending — unverified." if pending else "No unsettled T+1 blank detected.")
+        + t1_msg
     )
     return _res("trap_12", "TRIGGERED" if triggered else "CLEAR", triggered, sev, "mechanic", ev, "2-3 consecutive settled T+1 sessions slow, flatten, or flip positive.", etf_regime)
 
@@ -317,7 +458,63 @@ def detect_trap_14(now_utc: datetime, cal_data: Dict, cfg: Dict) -> Dict:
                 "First completed 4H candle close AFTER blackout window finishes.", {"active_blackouts": [], "upcoming_24h": []})
 
 
-def detect_trap_15(c1d: List[Dict], etf_regime: Dict, cfg: Dict) -> Dict:
+def _build_trap_15_sub_conditions(
+    etf_regime: Dict[str, Any],
+    reclaim_level: Optional[float],
+    reclaim_lookback_bars: Optional[int],
+    c4h_close: Optional[float],
+) -> List[Dict[str, Any]]:
+    outflow_streak = etf_regime.get("outflow_streak_days")
+    etf_v = etf_regime.get("verdict", "UNVERIFIED")
+    subs: List[Dict[str, Any]] = [
+        {
+            "check": "etf_outflows_halted",
+            "required": "outflow_streak_days == 0",
+            "current": outflow_streak if outflow_streak is not None else "UNVERIFIED",
+            "already_met": bool(outflow_streak == 0) if outflow_streak is not None else False,
+        },
+        {
+            "check": "etf_regime_upgrade",
+            "required": "GREEN",
+            "current": etf_v,
+            "already_met": etf_v == "GREEN",
+        },
+    ]
+    if reclaim_level is not None and reclaim_lookback_bars is not None:
+        subs.append({
+            "check": "closed_4h_reclaim",
+            "required": "close > level",
+            "level": round(float(reclaim_level), 2),
+            "lookback_bars": int(reclaim_lookback_bars),
+            "already_met": bool(c4h_close is not None and float(c4h_close) > float(reclaim_level)),
+        })
+    return subs
+
+
+def _trap_15_falsifier_text(subs: List[Dict[str, Any]]) -> str:
+    unmet: List[str] = []
+    for sc in subs:
+        if sc.get("already_met"):
+            continue
+        if sc["check"] == "etf_outflows_halted":
+            unmet.append(f"settled ETF outflows halt (currently outflow_streak={sc['current']}d)")
+        elif sc["check"] == "etf_regime_upgrade":
+            unmet.append(f"settled ETF regime upgrades to GREEN (currently {sc['current']})")
+        elif sc["check"] == "closed_4h_reclaim":
+            unmet.append(f"completed 4H close > {sc['level']:,.2f} ({sc['lookback_bars']}-bar ceiling)")
+    if not unmet:
+        return "All listed macro recovery sub-conditions are currently met; monitor for next closed 4H/1D bar."
+    return " AND ".join(unmet) + "."
+
+
+def detect_trap_15(
+    c1d: List[Dict],
+    etf_regime: Dict,
+    cfg: Dict,
+    reclaim_level: Optional[float] = None,
+    reclaim_lookback_bars: Optional[int] = None,
+    c4h_close: Optional[float] = None,
+) -> Dict:
     if len(c1d) < 90:
         return _res("trap_15", "UNVERIFIED", False, "NONE", "heuristic", UNAVAILABLE, "Need >=90 closed UTC daily bars.")
     closes = [c["close"] for c in c1d]
@@ -328,28 +525,53 @@ def detect_trap_15(c1d: List[Dict], etf_regime: Dict, cfg: Dict) -> Dict:
     etf_v = etf_regime.get("verdict", "UNVERIFIED")
     triggered = (dd_pct <= cfg.get("drawdown_from_90d_high_pct", -12.0)) and ((sma200 is not None and cur < sma200) or etf_v == "RED")
     sev = "HIGH" if (triggered and etf_v == "RED") else ("WARN" if triggered else "NONE")
+    subs = _build_trap_15_sub_conditions(etf_regime, reclaim_level, reclaim_lookback_bars, c4h_close)
+    falsifier = _trap_15_falsifier_text(subs)
     ev = f"Spot {cur:,.0f} is {dd_pct:.2f}% off 90D high {high_90d:,.0f}; 200-DMA={'UNAVAILABLE (<200 bars)' if sma200 is None else f'{sma200:,.0f}'}; ETF regime={etf_v}." + (" Avoid anchoring to old peaks as 'cheap' while trend/flows remain weak." if triggered else "")
-    return _res("trap_15", "TRIGGERED" if triggered else "CLEAR", triggered, sev, "heuristic", ev,
-                "Settled ETF outflows halt (AMBER/GREEN) AND completed 4H reclaim / higher low holds.",
-                {"spot": cur, "high_90d": high_90d, "drawdown_90d_pct": round(dd_pct, 2), "sma200": round(sma200, 2) if sma200 else None, "etf_regime": etf_v})
+    metrics: Dict[str, Any] = {
+        "spot": cur,
+        "high_90d": high_90d,
+        "drawdown_90d_pct": round(dd_pct, 2),
+        "sma200": round(sma200, 2) if sma200 else None,
+        "etf_regime": etf_v,
+        "outflow_streak_days": etf_regime.get("outflow_streak_days"),
+    }
+    if reclaim_level is not None and reclaim_lookback_bars is not None:
+        metrics["reclaim_level"] = round(float(reclaim_level), 2)
+        metrics["reclaim_lookback_bars"] = int(reclaim_lookback_bars)
+    return _res("trap_15", "TRIGGERED" if triggered else "CLEAR", triggered, sev, "heuristic", ev, falsifier, metrics)
 
 
 def detect_trap_16(c4h: List[Dict], cfg: Dict) -> Dict:
-    if len(c4h) < 61:
-        return _res("trap_16", "UNVERIFIED", False, "NONE", "heuristic", UNAVAILABLE, "Need >=61 closed 4H bars.")
+    lb = int(cfg.get("lookback_range_bars", 42))
+    if len(c4h) < max(61, lb + 1):
+        return _res("trap_16", "UNVERIFIED", False, "NONE", "heuristic", UNAVAILABLE, f"Need >={max(61, lb + 1)} closed 4H bars.")
     closes = [c["close"] for c in c4h]
     ef, es, rsi, macd_h = _ema(closes, cfg.get("ema_fast", 9)), _ema(closes, cfg.get("ema_slow", 21)), _rsi(closes, cfg.get("rsi_period", 14)), _macd_histogram(closes)
     if not ef or not es or rsi is None or macd_h is None:
         return _res("trap_16", "UNVERIFIED", False, "NONE", "heuristic", UNAVAILABLE, "Insufficient history for indicators.")
-    res_high, sup_low = _find_4h_shelves(c4h, 42)
+    ema9, ema21 = float(ef[-1]), float(es[-1])
+    res_high, sup_low = _find_4h_shelves(c4h, lb)
     spent_pct = ((closes[-1] - sup_low) / (res_high - sup_low) * 100.0) if (res_high - sup_low) > 0 else 50.0
-    all_green = (ef[-1] > es[-1]) and (rsi >= cfg.get("rsi_confirm_level", 55.0)) and (macd_h > 0)
+    all_green = (ema9 > ema21) and (rsi >= cfg.get("rsi_confirm_level", 55.0)) and (macd_h > 0)
     triggered = bool(all_green and spent_pct >= cfg.get("swing_spent_pct_min", 70.0))
-    ema_cmp = ">" if ef[-1] > es[-1] else "<="
-    ev = f"4H EMA9({ef[-1]:,.0f}){ema_cmp}EMA21({es[-1]:,.0f}), RSI={rsi:.1f}, MACD_hist={macd_h:+.1f}; price sits at {spent_pct:.1f}% of 42-bar range [{sup_low:,.0f}–{res_high:,.0f}]." + (" LAGGING CONFIRMATION FOMO: redundant oscillators aligned near overhead ceiling." if triggered else "")
-    return _res("trap_16", "TRIGGERED" if triggered else "CLEAR", triggered, "WARN" if triggered else "NONE", "heuristic", ev,
-                "Pullback toward structural support or clean breakout-and-retest resetting room.",
-                {"spent_range_pct": round(spent_pct, 1), "rsi14": round(rsi, 1), "macd_hist": round(macd_h, 2), "all_green": all_green})
+    ev = _format_trap_16_evidence(ema9, ema21, rsi, macd_h, spent_pct, sup_low, res_high, lb, triggered)
+    return _res(
+        "trap_16", "TRIGGERED" if triggered else "CLEAR", triggered, "WARN" if triggered else "NONE", "heuristic", ev,
+        f"Pullback below {cfg.get('swing_spent_pct_min', 70.0):.1f}% of {lb}-bar range or clean close above {res_high:,.2f} resetting room.",
+        {
+            "ema9": round(ema9, 2),
+            "ema21": round(ema21, 2),
+            "ema_operator": _ema_operator(ema9, ema21),
+            "spent_range_pct": round(spent_pct, 1),
+            "range_lookback_bars": lb,
+            "range_high": res_high,
+            "range_low": sup_low,
+            "rsi14": round(rsi, 1),
+            "macd_hist": round(macd_h, 2),
+            "all_green": all_green,
+        },
+    )
 
 
 def detect_b1_regime(c4h: List[Dict], cfg: Dict) -> Dict:
@@ -380,18 +602,218 @@ def detect_x1_euphoria(c1d: List[Dict], funding_rows: List[Dict], cfg: Dict) -> 
                 {"ext_above_200dma_pct": round(ext_pct, 2), "latest_funding_8h_pct": round(fr * 100, 4)})
 
 
+def build_upgrade_conditions(
+    results: List[Dict[str, Any]],
+    etf_regime: Dict[str, Any],
+    cfg_map: Dict[str, Dict[str, Any]],
+    c4h_close: Optional[float] = None,
+) -> Dict[str, List[Dict[str, Any]]]:
+    """Build deterministic upgrade/clear conditions strictly from live metrics & rule thresholds."""
+    by_id = {r["id"]: r for r in results}
+    tactical: List[Dict[str, Any]] = []
+    macro: List[Dict[str, Any]] = []
+
+    t03_m = by_id.get("trap_03", {}).get("metrics", {})
+    t16_m = by_id.get("trap_16", {}).get("metrics", {})
+    reclaim_level = t03_m.get("ceiling") if t03_m.get("ceiling") is not None else t16_m.get("range_high")
+    reclaim_lb = t03_m.get("ceiling_lookback_bars") if t03_m.get("ceiling") is not None else t16_m.get("range_lookback_bars")
+
+    for r in results:
+        if not r.get("triggered"):
+            continue
+        tid = r["id"]
+        m = r.get("metrics", {})
+        cfg = cfg_map.get(tid, {})
+
+        if tid == "trap_07":
+            tactical.append({
+                "flag_id": "trap_07",
+                "direction": "CLEAR",
+                "metric": "dist_round_pct",
+                "target_condition": "abs(dist_round_pct) > threshold OR closed_4h_reclaim_above_cluster",
+                "threshold_pct": cfg.get("round_proximity_pct", 0.35),
+                "cluster_proximity_pct": cfg.get("cluster_proximity_pct", 1.0),
+                "numeric_reference": {
+                    "equal_low_cluster": list(m["equal_low_cluster"]) if m.get("equal_low_cluster") else None,
+                    "nearest_round": m.get("nearest_round"),
+                    "dist_round_pct": m.get("dist_round_pct"),
+                },
+                "already_met": False,
+            })
+        elif tid == "trap_15":
+            macro.append({
+                "flag_id": "trap_15",
+                "direction": "CLEAR",
+                "sub_conditions": _build_trap_15_sub_conditions(etf_regime, reclaim_level, reclaim_lb, c4h_close),
+            })
+        elif tid == "x1_euphoria_exit":
+            macro.append({
+                "flag_id": "x1_euphoria_exit",
+                "direction": "CLEAR",
+                "metric": "latest_funding_8h_pct",
+                "target_condition": "latest_funding_8h_pct < upper_tail_pct OR ext_above_200dma_pct < threshold",
+                "threshold_funding_8h_pct": round(cfg.get("funding_upper_tail_8h", 0.0003) * 100.0, 4),
+                "threshold_ext_200dma_pct": cfg.get("pct_above_200dma_min", 35.0),
+                "current": {
+                    "ext_above_200dma_pct": m.get("ext_above_200dma_pct"),
+                    "latest_funding_8h_pct": m.get("latest_funding_8h_pct"),
+                },
+                "already_met": False,
+            })
+        elif tid == "trap_01":
+            tactical.append({
+                "flag_id": "trap_01",
+                "direction": "CLEAR",
+                "metric": "close",
+                "target_condition": "closed_4h_close > res_4h",
+                "level": m.get("res_4h"),
+                "lookback_bars": m.get("res_4h_lookback_bars"),
+                "current": m.get("close"),
+                "already_met": False,
+            })
+        elif tid == "trap_03":
+            tactical.append({
+                "flag_id": "trap_03",
+                "direction": "CLEAR",
+                "metric": "last_close",
+                "target_condition": "closed_4h_close > ceiling",
+                "level": m.get("ceiling"),
+                "lookback_bars": m.get("ceiling_lookback_bars"),
+                "current": m.get("last_close"),
+                "already_met": False,
+            })
+        elif tid == "trap_04":
+            tactical.append({
+                "flag_id": "trap_04",
+                "direction": "CLEAR",
+                "metric": "last_close",
+                "target_condition": "closed_4h_close < floor",
+                "level": m.get("floor"),
+                "lookback_bars": m.get("floor_lookback_bars"),
+                "current": m.get("last_close"),
+                "already_met": False,
+            })
+        elif tid == "trap_09":
+            tactical.append({
+                "flag_id": "trap_09",
+                "direction": "CLEAR",
+                "metric": "native_coin_oi_pct",
+                "target_condition": "native_coin_oi_pct <= threshold",
+                "threshold": cfg.get("genuine_flush_coin_oi_pct", -8.0),
+                "current": m.get("native_coin_oi_pct"),
+                "already_met": False,
+            })
+        elif tid == "trap_10":
+            tactical.append({
+                "flag_id": "trap_10",
+                "direction": "CLEAR",
+                "metric": "latest_funding_8h_pct",
+                "target_condition": "neutral_low_pct <= latest_funding_8h_pct <= neutral_high_pct",
+                "neutral_low_pct": round(cfg.get("neutral_low_8h", 3e-05) * 100.0, 4),
+                "neutral_high_pct": round(cfg.get("neutral_high_8h", 0.00015) * 100.0, 4),
+                "current": m.get("latest_funding_8h_pct"),
+                "already_met": False,
+            })
+        elif tid == "trap_12":
+            tactical.append({
+                "flag_id": "trap_12",
+                "direction": "CLEAR",
+                "metric": "outflow_streak_days",
+                "target_condition": "etf_regime in (AMBER, GREEN)",
+                "required": "AMBER_OR_GREEN",
+                "current": etf_regime.get("verdict"),
+                "outflow_streak_days": etf_regime.get("outflow_streak_days"),
+                "already_met": etf_regime.get("verdict") in ("AMBER", "GREEN"),
+            })
+        elif tid == "trap_16":
+            tactical.append({
+                "flag_id": "trap_16",
+                "direction": "CLEAR",
+                "metric": "spent_range_pct",
+                "target_condition": "spent_range_pct < threshold OR closed_4h_close > range_high",
+                "threshold_pct": cfg.get("swing_spent_pct_min", 70.0),
+                "range_high": m.get("range_high"),
+                "lookback_bars": m.get("range_lookback_bars"),
+                "current": m.get("spent_range_pct"),
+                "already_met": False,
+            })
+        elif tid == "b1_regime":
+            tactical.append({
+                "flag_id": "b1_regime",
+                "direction": "CLEAR",
+                "metric": "atr_ratio",
+                "target_condition": "atr_ratio < threshold",
+                "threshold": cfg.get("atr_expansion_mult", 1.8),
+                "current": m.get("atr_ratio"),
+                "already_met": False,
+            })
+        else:
+            tactical.append({
+                "flag_id": tid,
+                "direction": "CLEAR",
+                "metric": "status",
+                "target_condition": r.get("falsifier", ""),
+                "current": r.get("status"),
+                "already_met": False,
+            })
+
+    return {"tactical_4h": tactical, "macro_regime": macro}
+
+
+def compute_split_verdict(results: List[Dict[str, Any]], etf_regime: Dict[str, Any]) -> Dict[str, str]:
+    """Compute distinct fast 4H tactical verdict and slow macro regime posture."""
+    tactical_sevs = {
+        r["severity"]
+        for r in results
+        if r.get("triggered") and r["id"] in TACTICAL_4H_IDS and r.get("severity") in ("WARN", "HIGH", "VETO")
+    }
+    if "VETO" in tactical_sevs:
+        tac = "VETO"
+    elif "HIGH" in tactical_sevs:
+        tac = "HIGH"
+    elif "WARN" in tactical_sevs:
+        tac = "CAUTION"
+    else:
+        tac = "CLEAR"
+
+    by_id = {r["id"]: r for r in results}
+    t15 = by_id.get("trap_15", {})
+    x1 = by_id.get("x1_euphoria_exit", {})
+    etf_v = etf_regime.get("verdict", "UNVERIFIED")
+
+    if (t15.get("triggered") and t15.get("severity") == "HIGH") or etf_v == "RED":
+        mac = "BEAR_VETO"
+    elif t15.get("triggered"):
+        mac = "BEAR_CAUTION"
+    elif x1.get("triggered"):
+        mac = "EUPHORIA_CAUTION"
+    else:
+        mac = "NEUTRAL"
+
+    return {
+        "tactical_4h_verdict": tac,
+        "macro_regime_posture": mac,
+    }
+
+
 def run_all_detectors(snapshot: Dict[str, Any], rules: Dict[str, Any], cal_data: Dict[str, Any], now_utc: Optional[datetime] = None) -> Dict[str, Any]:
     if now_utc is None:
         now_utc = datetime.fromisoformat(snapshot["collected_at_utc"].replace("Z", "+00:00")).astimezone(timezone.utc)
     cfg_map = {t["id"]: t.get("thresholds", {}) for t in rules.get("traps", [])}
     c4h, c1d = snapshot.get("candles_4h", {}).get("candles", []), snapshot.get("candles_1d", {}).get("candles", [])
     oi_rows, fr_rows = snapshot.get("okx_oi_4h", {}).get("rows", []), snapshot.get("okx_funding", {}).get("rows", [])
-    etf_regime = compute_etf_regime(snapshot.get("sosovalue_etf", {}), cfg_map.get("trap_12", {}))
+    c4h_close = c4h[-1]["close"] if c4h else None
+    etf_regime = compute_etf_regime(snapshot.get("sosovalue_etf", {}), cfg_map.get("trap_12", {}), cal_data=cal_data, now_utc=now_utc)
+
+    t03 = detect_trap_03(c4h, cfg_map.get("trap_03", {}))
+    t16 = detect_trap_16(c4h, cfg_map.get("trap_16", {}))
+    reclaim_level = t03["metrics"].get("ceiling") if t03["metrics"].get("ceiling") is not None else t16["metrics"].get("range_high")
+    reclaim_lb = t03["metrics"].get("ceiling_lookback_bars") if t03["metrics"].get("ceiling") is not None else t16["metrics"].get("range_lookback_bars")
 
     results = [
         detect_trap_01(c4h, cfg_map.get("trap_01", {})),
         detect_trap_02(c4h, cfg_map.get("trap_02", {})),
-        detect_trap_03(c4h, cfg_map.get("trap_03", {})),
+        t03,
         detect_trap_04(c4h, cfg_map.get("trap_04", {})),
         _res("trap_05", "MANUAL_ONLY", False, "NONE", "heuristic", "DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); inspect 24h/48h/3D map manually.", "Sweep cleared + closed reclaim."),
         _res("trap_06", "MANUAL_ONLY", False, "NONE", "heuristic", "DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); discount 7D/30D/90D bands >=6% away.", "Fresh <6% cluster + neg funding + rising coin OI."),
@@ -403,18 +825,19 @@ def run_all_detectors(snapshot: Dict[str, Any], rules: Dict[str, Any], cal_data:
         detect_trap_12(etf_regime),
         detect_trap_13(now_utc, c4h, cal_data, cfg_map.get("trap_13", {})),
         detect_trap_14(now_utc, cal_data, cfg_map.get("trap_14", {})),
-        detect_trap_15(c1d, etf_regime, cfg_map.get("trap_15", {})),
-        detect_trap_16(c4h, cfg_map.get("trap_16", {})),
+        detect_trap_15(c1d, etf_regime, cfg_map.get("trap_15", {}), reclaim_level=reclaim_level, reclaim_lookback_bars=reclaim_lb, c4h_close=c4h_close),
+        t16,
         detect_b1_regime(c4h, cfg_map.get("b1_regime", {})),
         detect_x1_euphoria(c1d, fr_rows, cfg_map.get("x1_euphoria_exit", {})),
     ]
     triggered = [r for r in results if r["triggered"]]
-    severities = {r["severity"] for r in triggered}
-    verdict = "STAND ASIDE / VETO ACTIVE" if "VETO" in severities else ("TRAP DETECTED (HIGH)" if "HIGH" in severities else ("CAUTION / TRAP WARNING" if "WARN" in severities else "NO OBVIOUS AUTOMATED TRAP (CONDITIONAL)"))
+    verdict = compute_split_verdict(results, etf_regime)
+    upgrade_conditions = build_upgrade_conditions(results, etf_regime, cfg_map, c4h_close=c4h_close)
     return {
         "evaluated_at_utc": now_utc.isoformat().replace("+00:00", "Z"),
         "verdict": verdict,
-        "spot_close_4h": c4h[-1]["close"] if c4h else None,
+        "upgrade_conditions": upgrade_conditions,
+        "spot_close_4h": c4h_close,
         "etf_regime": etf_regime,
         "sources_ok": {
             "candles_4h": bool(snapshot.get("candles_4h", {}).get("ok")),

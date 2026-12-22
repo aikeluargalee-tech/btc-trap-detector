@@ -32,7 +32,8 @@
       "confidence": "heuristic",
       "thresholds": {
         "rejection_wick_ratio_min": 0.45,
-        "shelf_buffer_pct": 0.25
+        "shelf_buffer_pct": 0.25,
+        "lookback_range_bars": 42
       },
       "summary": "Closed 4H bar poked past a key 4H shelf but closed back inside with a long rejection wick (exploration vs. acceptance).",
       "falsifier": "Subsequent completed 4H body close cleanly beyond the shelf with rejecting wick <= 35% of bar height."
@@ -180,7 +181,11 @@
       "confidence": "mechanic",
       "thresholds": {
         "red_streak_days": 3,
-        "heavy_outflow_usd": -250000000
+        "heavy_outflow_usd": -250000000,
+        "settlement_cutoff_hour_et": 20,
+        "settlement_cutoff_minute_et": 0,
+        "early_close_cutoff_hour_et": 17,
+        "early_close_cutoff_minute_et": 0
       },
       "summary": "Tracks SoSoValue settled US Spot BTC ETF net flows, strictly flags null newest-row fields as 'T+1 Pending \u2014 unverified', and flags multi-day outflow streaks as real spot supply regardless of arbitrage motive.",
       "falsifier": "2-3 consecutive settled T+1 sessions show redemptions slowing, flat, or flipping to net inflows."
@@ -236,6 +241,7 @@
       "confidence": "heuristic",
       "thresholds": {
         "swing_spent_pct_min": 70.0,
+        "lookback_range_bars": 42,
         "ema_fast": 9,
         "ema_slow": 21,
         "rsi_period": 14,

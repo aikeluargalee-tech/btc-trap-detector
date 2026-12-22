@@ -12,14 +12,21 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from scripts.detectors import (
+    _ema_operator,
+    _format_trap_16_evidence,
     audit_narrative_text,
     compute_etf_regime,
+    detect_trap_01,
+    detect_trap_03,
+    detect_trap_04,
     detect_trap_09,
     detect_trap_10,
     detect_trap_11,
+    detect_trap_12,
     detect_trap_13,
     detect_trap_14,
     detect_trap_15,
+    detect_trap_16,
     exact_coin_oi_change,
     run_all_detectors,
 )
@@ -158,6 +165,196 @@ class TestTrapDetector(unittest.TestCase):
         claim = "Massive short squeeze guaranteed! 3-month heatmap shows whale wall, $4B OI wiped = clean reset, just basis trade unwind, target $19K!"
         ids = {f["id"] for f in audit_narrative_text(claim, self.rules)["flags"]}
         self.assertTrue({"trap_06", "trap_08", "trap_09", "trap_12", "b1_regime"}.issubset(ids))
+
+    def test_trap_16_ema_operator(self):
+        # Explicit boundary values per spec
+        ev_lt = _format_trap_16_evidence(45550.0, 45831.0, 41.9, -212.3, 51.1, 42507.0, 47478.0, 42, False)
+        self.assertIn("EMA9(45,550)<EMA21(45,831)", ev_lt)
+        self.assertNotIn(">", ev_lt)
+        self.assertEqual(_ema_operator(45550.0, 45831.0), "<")
+
+        ev_gt = _format_trap_16_evidence(46000.0, 45831.0, 60.0, 100.0, 65.0, 42507.0, 47478.0, 42, False)
+        self.assertIn("EMA9(46,000)>EMA21(45,831)", ev_gt)
+        self.assertEqual(_ema_operator(46000.0, 45831.0), ">")
+
+        ev_eq = _format_trap_16_evidence(45831.0, 45831.0, 50.0, 0.0, 50.0, 42507.0, 47478.0, 42, False)
+        self.assertIn("EMA9(45,831)==EMA21(45,831)", ev_eq)
+        self.assertEqual(_ema_operator(45831.0, 45831.0), "==")
+
+        # End-to-end detect_trap_16 on falling, rising, and flat 65-bar series
+        cfg = {"lookback_range_bars": 42, "ema_fast": 9, "ema_slow": 21, "rsi_period": 14, "rsi_confirm_level": 55.0, "swing_spent_pct_min": 70.0}
+        r_fall = detect_trap_16(_mk_candles([50000 - i * 100 for i in range(65)]), cfg)
+        self.assertIn("<", r_fall["evidence"])
+        self.assertNotIn(">", r_fall["evidence"])
+        self.assertFalse(r_fall["metrics"]["all_green"])
+        self.assertEqual(r_fall["metrics"]["ema_operator"], "<")
+        self.assertLess(r_fall["metrics"]["ema9"], r_fall["metrics"]["ema21"])
+
+        r_rise = detect_trap_16(_mk_candles([40000 + i * 100 for i in range(65)]), cfg)
+        self.assertIn(">", r_rise["evidence"])
+        self.assertEqual(r_rise["metrics"]["ema_operator"], ">")
+        self.assertGreater(r_rise["metrics"]["ema9"], r_rise["metrics"]["ema21"])
+
+        r_flat = detect_trap_16(_mk_candles([45831.0] * 65), cfg)
+        self.assertIn("==", r_flat["evidence"])
+        self.assertEqual(r_flat["metrics"]["ema_operator"], "==")
+        self.assertEqual(r_flat["metrics"]["ema9"], r_flat["metrics"]["ema21"])
+
+    def test_trap_12_nyse_t1_lag(self):
+        cfg = {
+            "red_streak_days": 3,
+            "heavy_outflow_usd": -250e6,
+            "settlement_cutoff_hour_et": 20,
+            "settlement_cutoff_minute_et": 0,
+            "early_close_cutoff_hour_et": 17,
+            "early_close_cutoff_minute_et": 0,
+        }
+        etf_fri = {
+            "ok": True,
+            "pending_t1": False,
+            "newest_date": "2026-12-18",
+            "settled_rows": [{"date": "2026-12-18", "total_net_inflow": 12551830.03}],
+        }
+        # Tue 2026-12-22 01:24 UTC = Mon 2026-12-21 20:24 EST (after Monday cutoff)
+        reg_lag = compute_etf_regime(etf_fri, cfg, cal_data=self.cal, now_utc=datetime(2026, 12, 22, 1, 24, tzinfo=timezone.utc))
+        self.assertTrue(reg_lag["pending_t1"])
+        self.assertEqual(reg_lag["expected_latest_trading_day"], "2026-12-21")
+        self.assertEqual(reg_lag["lag_trading_days"], 1)
+        self.assertAlmostEqual(reg_lag["latest_settled_flow_usd"], 12551830.03, places=2)
+        t12_lag = detect_trap_12(reg_lag)
+        self.assertIn("lag=1 trading day", t12_lag["evidence"])
+        self.assertEqual(t12_lag["metrics"]["lag_trading_days"], 1)
+        self.assertEqual(t12_lag["metrics"]["expected_latest_trading_day"], "2026-12-21")
+
+        # Weekend Sat 2026-12-19 12:00 UTC with Friday 2026-12-18 => NOT pending
+        reg_wknd = compute_etf_regime(etf_fri, cfg, cal_data=self.cal, now_utc=datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc))
+        self.assertFalse(reg_wknd["pending_t1"])
+        self.assertEqual(reg_wknd["lag_trading_days"], 0)
+
+        # Pre-close Mon 2026-12-21 15:00 UTC (10:00 EST) with Friday 2026-12-18 => NOT pending
+        reg_pre = compute_etf_regime(etf_fri, cfg, cal_data=self.cal, now_utc=datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc))
+        self.assertFalse(reg_pre["pending_t1"])
+        self.assertEqual(reg_pre["lag_trading_days"], 0)
+
+        # Post-NYSE-holiday morning: Tue 2027-01-19 01:24 UTC (Mon 2027-01-18 = MLK Day closed)
+        etf_jan = {
+            "ok": True,
+            "pending_t1": False,
+            "newest_date": "2027-01-15",
+            "settled_rows": [{"date": "2027-01-15", "total_net_inflow": 50e6}],
+        }
+        reg_hol = compute_etf_regime(etf_jan, cfg, cal_data=self.cal, now_utc=datetime(2027, 1, 19, 1, 24, tzinfo=timezone.utc))
+        self.assertFalse(reg_hol["pending_t1"])
+        self.assertEqual(reg_hol["expected_latest_trading_day"], "2027-01-15")
+        self.assertEqual(reg_hol["lag_trading_days"], 0)
+
+    def _build_pack2_like_snapshot(self, etf_override=None, oi_override=None, funding_override=None):
+        c4h = _mk_candles([45047.52] * 65)
+        # Create equal-low pocket near 44673-44712 below 45047.52 and ceiling 47478 in trap_03 slice
+        for i in range(65):
+            c4h[i]["high"] = 47478.0 if i == 30 else (48745.12 if i == 10 else 45500.0)
+            c4h[i]["low"] = 42507.0 if i == 25 else 44800.0
+        c4h[-3]["low"] = 44673.05
+        c4h[-2]["low"] = 44712.33
+        c4h[-1]["open"] = 44814.0
+        c4h[-1]["close"] = 45047.52
+        c4h[-1]["low"] = 44800.0
+        c4h[-1]["high"] = 45200.0
+
+        c1d = _mk_candles([68000.0] * 150 + [85000.0] * 20 + [50000.0] * 29 + [45047.52])
+        c1d[160]["high"] = 87278.54
+
+        return {
+            "collected_at_utc": "2026-12-22T01:24:53Z",
+            "candles_4h": {"ok": True, "candles": c4h},
+            "candles_1d": {"ok": True, "candles": c1d},
+            "okx_oi_4h": {"ok": bool(oi_override), "rows": oi_override or []},
+            "okx_funding": {"ok": bool(funding_override), "rows": funding_override or []},
+            "sosovalue_etf": etf_override or {
+                "ok": True,
+                "pending_t1": False,
+                "newest_date": "2026-12-18",
+                "settled_rows": [{"date": "2026-12-18", "total_net_inflow": 12551830.03}],
+            },
+        }
+
+    def test_verdict_split_and_transitions(self):
+        snap = self._build_pack2_like_snapshot()
+        rep = run_all_detectors(snap, self.rules, self.cal)
+        self.assertEqual(rep["verdict"]["macro_regime_posture"], "BEAR_CAUTION")
+        self.assertEqual(rep["verdict"]["tactical_4h_verdict"], "CLEAR")
+        self.assertIn("trap_15", rep["triggered_ids"])
+        self.assertIn("trap_07", rep["triggered_ids"])
+
+        # Active mechanic flag (trap_10 persistent upper tail + rising OI => WARN) escalates tactical_4h_verdict
+        hot_fr = [{"funding_time": 1, "funding_rate": 0.0004}, {"funding_time": 2, "funding_rate": 0.0005}]
+        hot_oi = [{"ts": i, "oi_contracts": 1, "oi_coin": 30000 + i * 500, "oi_usd": 1.3e9} for i in range(6)]
+        rep_mech = run_all_detectors(self._build_pack2_like_snapshot(oi_override=hot_oi, funding_override=hot_fr), self.rules, self.cal)
+        self.assertEqual(rep_mech["verdict"]["tactical_4h_verdict"], "CAUTION")
+        self.assertEqual(rep_mech["verdict"]["macro_regime_posture"], "BEAR_CAUTION")
+
+        # Transition check: persistent identical BEAR_CAUTION + CLEAR suppresses duplicate pings
+        d1 = compute_diff({}, rep)
+        self.assertTrue(d1["should_notify"])
+        d2 = compute_diff(d1["next_state"], rep)
+        self.assertFalse(d2["should_notify"])
+        # Tactical escalation MUST notify
+        d3 = compute_diff(d1["next_state"], rep_mech)
+        self.assertTrue(d3["should_notify"])
+        self.assertTrue(d3["tactical_changed"])
+        # Legacy string verdict state migrates cleanly
+        legacy_prev = {"pack_number": 2, "verdict": "CAUTION / TRAP WARNING", "active_severities": {"trap_15": "WARN"}, "sources_ok": rep["sources_ok"]}
+        d_leg = compute_diff(legacy_prev, rep)
+        self.assertEqual(d_leg["pack_number"], 3)
+        self.assertIsInstance(d_leg["next_state"]["verdict"], dict)
+
+    def test_resistance_lookback_labels(self):
+        c4h = _mk_candles([45000.0] * 65)
+        r01 = detect_trap_01(c4h, {"lookback_4h_bars": 60, "wall_proximity_pct": 1.8, "min_room_to_risk_ratio": 1.5})
+        self.assertEqual(r01["metrics"]["res_4h_lookback_bars"], 60)
+        self.assertEqual(r01["metrics"]["sup_4h_lookback_bars"], 60)
+        self.assertIn("60-bar", r01["evidence"])
+
+        r03 = detect_trap_03(c4h, {"lookback_range_bars": 42, "reentry_bars_max": 3})
+        self.assertEqual(r03["metrics"]["ceiling_lookback_bars"], 42)
+        self.assertEqual(r03["metrics"]["range_offset_bars"], 4)
+        self.assertIn("42-bar", r03["evidence"])
+
+        r04 = detect_trap_04(c4h, {"lookback_range_bars": 42, "reclaim_bars_max": 3, "volume_spike_mult": 1.6})
+        self.assertEqual(r04["metrics"]["floor_lookback_bars"], 42)
+        self.assertEqual(r04["metrics"]["range_offset_bars"], 4)
+        self.assertIn("42-bar", r04["evidence"])
+
+        r16 = detect_trap_16(c4h, {"lookback_range_bars": 42, "ema_fast": 9, "ema_slow": 21, "rsi_period": 14, "rsi_confirm_level": 55.0, "swing_spent_pct_min": 70.0})
+        self.assertEqual(r16["metrics"]["range_lookback_bars"], 42)
+        self.assertIn("42-bar", r16["evidence"])
+
+    def test_upgrade_conditions_deterministic(self):
+        rep = run_all_detectors(self._build_pack2_like_snapshot(), self.rules, self.cal)
+        uc = rep["upgrade_conditions"]
+        self.assertIn("tactical_4h", uc)
+        self.assertIn("macro_regime", uc)
+
+        tac_ids = {item["flag_id"] for item in uc["tactical_4h"]}
+        mac_ids = {item["flag_id"] for item in uc["macro_regime"]}
+        self.assertIn("trap_07", tac_ids)
+        self.assertIn("trap_15", mac_ids)
+
+        t15_uc = next(x for x in uc["macro_regime"] if x["flag_id"] == "trap_15")
+        subs = {sc["check"]: sc for sc in t15_uc["sub_conditions"]}
+        self.assertTrue(subs["etf_outflows_halted"]["already_met"])
+        self.assertEqual(subs["etf_outflows_halted"]["current"], 0)
+        self.assertFalse(subs["etf_regime_upgrade"]["already_met"])
+        self.assertEqual(subs["etf_regime_upgrade"]["required"], "GREEN")
+        self.assertEqual(subs["etf_regime_upgrade"]["current"], "AMBER")
+        self.assertFalse(subs["closed_4h_reclaim"]["already_met"])
+        self.assertEqual(subs["closed_4h_reclaim"]["level"], 47478.0)
+        self.assertEqual(subs["closed_4h_reclaim"]["lookback_bars"], 42)
+
+        t15_res = next(r for r in rep["results"] if r["id"] == "trap_15")
+        self.assertNotIn("outflows halt", t15_res["falsifier"].lower())
+        self.assertIn("47,478.00", t15_res["falsifier"])
+        self.assertIn("GREEN", t15_res["falsifier"])
 
 
 if __name__ == "__main__":

@@ -85,6 +85,57 @@ def check_holiday_status(dt_utc: datetime, cal_data: Dict) -> Dict:
     return {"status": "REGULAR_WEEKDAY", "is_holiday": False, "is_early_close": False, "label": None}
 
 
+def is_nyse_trading_day(d: date, cal_data: Dict) -> bool:
+    """True if d is Mon-Fri and not listed in nyse_holidays_closed."""
+    if d.weekday() >= 5:
+        return False
+    holidays = {h.get("date") for h in cal_data.get("nyse_holidays_closed", [])}
+    return d.isoformat() not in holidays
+
+
+def expected_latest_nyse_trading_day(
+    now_utc: datetime,
+    cal_data: Dict,
+    cutoff_hour_et: int = 20,
+    cutoff_min_et: int = 0,
+    early_cutoff_hour_et: int = 17,
+    early_cutoff_min_et: int = 0,
+) -> Optional[date]:
+    """Return the latest NYSE trading day expected to have settled T+1 ETF flows by now_utc."""
+    if not TZ_AVAILABLE or NY_TZ is None:
+        return None
+    now_ny = now_utc.astimezone(NY_TZ)
+    early_dates = {e.get("date") for e in cal_data.get("nyse_early_closes_1300_et", [])}
+    cur_d = now_ny.date()
+    if is_nyse_trading_day(cur_d, cal_data):
+        if cur_d.isoformat() in early_dates:
+            cut_h, cut_m = early_cutoff_hour_et, early_cutoff_min_et
+        else:
+            cut_h, cut_m = cutoff_hour_et, cutoff_min_et
+        if (now_ny.hour, now_ny.minute) >= (cut_h, cut_m):
+            return cur_d
+    # Walk backward to prior NYSE trading day (bounded loop for safety).
+    d = cur_d - timedelta(days=1)
+    for _ in range(14):
+        if is_nyse_trading_day(d, cal_data):
+            return d
+        d -= timedelta(days=1)
+    return None
+
+
+def count_nyse_trading_days_between(start_d: date, end_d: date, cal_data: Dict) -> int:
+    """Count NYSE trading days strictly after start_d through end_d inclusive."""
+    if start_d >= end_d:
+        return 0
+    days = 0
+    d = start_d + timedelta(days=1)
+    while d <= end_d:
+        if is_nyse_trading_day(d, cal_data):
+            days += 1
+        d += timedelta(days=1)
+    return days
+
+
 def active_macro_events(dt_utc: datetime, cal_data: Dict, before_min: int = 30, after_min: int = 60) -> Tuple[List[Dict], List[Dict]]:
     """Return (active_blackouts, upcoming_24h) for FOMC, NFP, Deribit expiry, and custom_macro_events."""
     events: List[Tuple[datetime, str, str, bool]] = []

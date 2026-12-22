@@ -38,6 +38,30 @@ def _verdict_class(verdict: str) -> str:
     return "sev-clear"
 
 
+def _tactical_explainer(tac_v: str) -> str:
+    if tac_v == "VETO":
+        return "Hard 4H/mechanic veto active (macro event blackout or RED ETF outflows) — stand aside until cleared."
+    if tac_v == "HIGH":
+        return "High-risk 4H trap active (bull trap, fake deleveraging, or hollow bounce) — avoid chasing or panic-selling."
+    if tac_v == "CAUTION":
+        return "Caution-level 4H tactical warning active — verify the listed If-Then falsifiers before acting."
+    if tac_v == "CLEAR":
+        return "No fast 4H mechanic or tactical trap active (WARN/HIGH/VETO). INFO markers stay visible below."
+    return "Legacy or unverified tactical verdict."
+
+
+def _macro_explainer(mac_v: str) -> str:
+    if mac_v == "BEAR_VETO":
+        return "Bear regime veto — deep drawdown paired with RED ETF outflows."
+    if mac_v == "BEAR_CAUTION":
+        return "Slow multi-week caution (below 200-DMA / steep drawdown). Does not escalate Tactical 4H Verdict alone."
+    if mac_v == "EUPHORIA_CAUTION":
+        return "Bull-top euphoria stretch + elevated funding — guard against round-trip greed."
+    if mac_v == "NEUTRAL":
+        return "No active macro regime warning."
+    return "Legacy or unverified macro posture."
+
+
 def _fmt_sev(sev: str) -> str:
     return {"VETO": "🛑 VETO", "HIGH": "🔴 HIGH", "WARN": "🟡 WARN", "INFO": "ℹ️ INFO"}.get(sev, "—")
 
@@ -81,15 +105,34 @@ def _extract_summary_fields(report: dict) -> dict:
     dt = datetime.fromisoformat(report["evaluated_at_utc"].replace("Z", "+00:00")).astimezone(timezone.utc)
     next_dt = _next_scheduled_run(dt)
     spot = f"${report['spot_close_4h']:,.2f}" if report.get("spot_close_4h") is not None else "DATA UNAVAILABLE — unverified"
-    verdict = report.get("verdict", "UNVERIFIED")
+    raw_v = report.get("verdict", "UNVERIFIED")
+    if isinstance(raw_v, dict):
+        tac_v = raw_v.get("tactical_4h_verdict", "UNVERIFIED")
+        mac_v = raw_v.get("macro_regime_posture", "UNVERIFIED")
+        verdict_label = f"4H={tac_v} | Macro={mac_v}"
+        verdict_help = _tactical_explainer(tac_v)
+    else:
+        tac_v = str(raw_v)
+        mac_v = "LEGACY"
+        verdict_label = str(raw_v)
+        verdict_help = _verdict_explainer(str(raw_v))
+
     etf = report.get("etf_regime", {})
     etf_v = etf.get("verdict", "UNVERIFIED")
     etf_detail = etf.get("note", "DATA UNAVAILABLE — unverified")
     if etf.get("latest_settled_date") and etf.get("latest_settled_flow_usd") is not None:
         flow_m = etf["latest_settled_flow_usd"] / 1e6
-        etf_detail = f"Settled {etf['latest_settled_date']}: {flow_m:+,.2f}M USD" + (
-            f" · newest {etf.get('newest_row_date')} T+1 Pending — unverified" if etf.get("pending_t1") else ""
-        )
+        lag_days = etf.get("lag_trading_days")
+        exp_day = etf.get("expected_latest_trading_day")
+        if lag_days and lag_days > 0 and exp_day:
+            unit = "day" if lag_days == 1 else "days"
+            etf_detail = f"Settled {etf['latest_settled_date']}: {flow_m:+,.2f}M USD · T+1 Pending — unverified (expected NYSE {exp_day}, lag={lag_days} trading {unit})"
+        elif etf.get("pending_t1"):
+            etf_detail = f"Settled {etf['latest_settled_date']}: {flow_m:+,.2f}M USD · newest {etf.get('newest_row_date')} T+1 Pending — unverified"
+        elif exp_day:
+            etf_detail = f"Settled {etf['latest_settled_date']}: {flow_m:+,.2f}M USD (up to date vs NYSE {exp_day})"
+        else:
+            etf_detail = f"Settled {etf['latest_settled_date']}: {flow_m:+,.2f}M USD"
     sources = report.get("sources_ok", {})
     feeds = [
         ("Binance Vision 4H", bool(sources.get("candles_4h"))),
@@ -106,8 +149,14 @@ def _extract_summary_fields(report: dict) -> dict:
         "dual_ts": fmt_dual_ts(dt),
         "next_dual_ts": fmt_dual_ts(next_dt),
         "spot": spot,
-        "verdict": verdict,
-        "verdict_help": _verdict_explainer(verdict),
+        "verdict": verdict_label,
+        "tac_v": tac_v,
+        "mac_v": mac_v,
+        "tac_help": _tactical_explainer(tac_v) if isinstance(raw_v, dict) else verdict_help,
+        "mac_help": _macro_explainer(mac_v),
+        "verdict_help": verdict_help,
+        "is_split_verdict": isinstance(raw_v, dict),
+        "upgrade_conditions": report.get("upgrade_conditions", {"tactical_4h": [], "macro_regime": []}),
         "etf_v": etf_v,
         "etf_detail": etf_detail,
         "feeds": feeds,
@@ -117,11 +166,36 @@ def _extract_summary_fields(report: dict) -> dict:
     }
 
 
+def _format_upgrade_conditions_md(uc: dict) -> list[str]:
+    lines: list[str] = []
+    for scope, label in (("tactical_4h", "Tactical 4H"), ("macro_regime", "Macro Regime")):
+        items = uc.get(scope) or []
+        for item in items:
+            fid = item.get("flag_id", "?")
+            if "sub_conditions" in item:
+                for sc in item["sub_conditions"]:
+                    mark = "✅ MET" if sc.get("already_met") else "⏳ UNMET"
+                    extra = f" (level={sc['level']:,.2f}, {sc['lookback_bars']}-bar)" if sc.get("level") is not None else f" (current={sc.get('current')})"
+                    lines.append(f"- [{label}] `{fid}` · `{sc['check']}`: {mark} — required `{sc['required']}`{extra}")
+            else:
+                mark = "✅ MET" if item.get("already_met") else "⏳ UNMET"
+                lines.append(f"- [{label}] `{fid}`: {mark} — `{item.get('target_condition', '')}`")
+    return lines
+
+
 def build_markdown(report: dict) -> str:
     f = _extract_summary_fields(report)
     feed_str = " · ".join(f"{'✅' if ok else '❌'} {label}" for label, ok in f["feeds"])
 
     pack_label = f"Pack #{f['pack_no']}" if f["pack_no"] is not None else "Pack #—"
+    if f["is_split_verdict"]:
+        verdict_rows = [
+            f"| **Tactical 4H Verdict** | **`{f['tac_v']}`** |",
+            f"| **Macro Regime Posture** | **`{f['mac_v']}`** |",
+        ]
+    else:
+        verdict_rows = [f"| **Overall Verdict** | **`{f['verdict']}`** |"]
+
     lines = [
         f"## {_fmt_verdict_icon(f['verdict'])} Live Status ({pack_label}) — `{f['verdict']}`",
         "",
@@ -130,6 +204,7 @@ def build_markdown(report: dict) -> str:
         f"| **Pack #** | **`{pack_label}`** |",
         f"| **Updated** | `{f['dual_ts']}` |",
         f"| **Next Update** | `{f['next_dual_ts']}` ([Run workflow manually]({WORKFLOW_URL})) |",
+        *verdict_rows,
         f"| **4H Closed Spot** | **`{f['spot']}`** |",
         f"| **ETF Gate (T+1)** | **`{f['etf_v']}`** ({_esc_md(f['etf_detail'])}) |",
         f"| **Public Feeds** | {feed_str} |",
@@ -151,6 +226,10 @@ def build_markdown(report: dict) -> str:
         lines.append("")
     else:
         lines.extend(["### Triggered Flags", "", "No automated traps triggered on closed 4H/1D bars.", ""])
+
+    uc_lines = _format_upgrade_conditions_md(f["upgrade_conditions"])
+    if uc_lines:
+        lines.extend(["### Upgrade / Clear Conditions (Deterministic)", "", *uc_lines, ""])
 
     if f["manual"]:
         lines.append(f"**Manual / Unverified:** {', '.join(f'`{m}`' for m in f['manual'])}")
@@ -176,28 +255,40 @@ def build_data_packet(report: dict) -> str:
     etf = report.get("etf_regime", {})
     feed_line = ", ".join(f"{label}={'OK' if ok else 'UNAVAILABLE'}" for label, ok in f["feeds"])
     manual_line = ", ".join(f["manual"]) if f["manual"] else "None"
-
     pack_label = f"Pack #{f['pack_no']}" if f["pack_no"] is not None else "Pack #—"
+
+    if f["is_split_verdict"]:
+        verdict_header = [
+            f"Tactical 4H Verdict: {f['tac_v']}",
+            f"Macro Regime Posture: {f['mac_v']}",
+        ]
+    else:
+        verdict_header = [f"Overall Verdict: {f['verdict']}"]
+
+    etf_lag = etf.get("lag_trading_days")
+    exp_day = etf.get("expected_latest_trading_day")
+    lag_tag = f", expected_nyse={exp_day}, lag_trading_days={etf_lag}" if exp_day is not None else ""
+
     lines = [
         "You are reviewing a live closed-candle BTC Trap Detector snapshot (1.0x spot only).",
         "Rules:",
         "- Never suggest leverage, margin, perpetuals, or tight stop-loss orders (treat trap_07 strictly as crowd stop-pocket awareness).",
         "- Zero fabrication: treat any DATA UNAVAILABLE — unverified or MANUAL_ONLY item as unknown (never $0 or guessed).",
         "- Report all timestamps strictly in UTC and SGT (UTC+8).",
-        "- Distinguish mechanic vs heuristic flags, and include explicit If-Then falsifiers.",
+        "- Distinguish mechanic vs heuristic flags, and rely ONLY on the deterministic upgrade_conditions below (never invent thresholds).",
         "",
         "Task:",
-        "1. Summarize the current trap posture and US Spot ETF flow regime in 3 concise bullets.",
+        "1. Summarize tactical_4h_verdict, macro_regime_posture, and US Spot ETF flow regime (including any T+1 lag) in 3 concise bullets.",
         "2. Name the #1 risk of a bad buy or panic-sell impulse right now.",
-        "3. State the exact closed-candle condition that would upgrade or clear the current verdict.",
+        "3. Report the exact unmet upgrade_conditions (do not re-flag sub-conditions with already_met=true).",
         "4. List what I should verify manually (trap_05, trap_06, trap_08) before acting.",
         "",
         f"--- BTC TRAP DETECTOR DATA PACKET ({pack_label}) ---",
         f"Pack: {pack_label}",
         f"Timestamp: {f['dual_ts']}",
-        f"Overall Verdict: {f['verdict']}",
+        *verdict_header,
         f"4H Closed Spot: {f['spot']}",
-        f"ETF Gate (T+1): {f['etf_v']} | {f['etf_detail']} (outflow_streak={etf.get('outflow_streak_days', 0)}d, inflow_streak={etf.get('inflow_streak_days', 0)}d)",
+        f"ETF Gate (T+1): {f['etf_v']} | {f['etf_detail']} (outflow_streak={etf.get('outflow_streak_days', 0)}d, inflow_streak={etf.get('inflow_streak_days', 0)}d{lag_tag})",
         f"Public Feeds: {feed_line}",
         f"Manual / Unverified: {manual_line}",
         "",
@@ -211,7 +302,13 @@ def build_data_packet(report: dict) -> str:
     else:
         lines.append("- None triggered on closed 4H/1D bars.")
 
-    lines.extend(["", "All 18 Checks (Closed-Candle Snapshot):"])
+    lines.extend([
+        "",
+        "upgrade_conditions (deterministic JSON):",
+        json.dumps(f["upgrade_conditions"], indent=2),
+        "",
+        "All 18 Checks (Closed-Candle Snapshot):",
+    ])
     for r in f["results"]:
         metrics = r.get("metrics") or {}
         m_str = f" | metrics={json.dumps(metrics, separators=(',', ':'), sort_keys=True)}" if metrics else ""
@@ -278,6 +375,35 @@ def build_html(report: dict) -> str:
         if f["manual"]
         else '<span class="muted">None</span>'
     )
+
+    if f["is_split_verdict"]:
+        tac_cls = _verdict_class(f["tac_v"])
+        mac_cls = _verdict_class(f["mac_v"])
+        verdict_cards = f"""
+      <div class="card">
+        <div class="kpi-label">Tactical 4H Verdict</div>
+        <p class="kpi-value"><span class="badge {tac_cls}">{_esc_html(f["tac_v"])}</span></p>
+        <div class="kpi-sub">{_esc_html(f["tac_help"])}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Macro Regime Posture</div>
+        <p class="kpi-value"><span class="badge {mac_cls}">{_esc_html(f["mac_v"])}</span></p>
+        <div class="kpi-sub">{_esc_html(f["mac_help"])}</div>
+      </div>"""
+    else:
+        verdict_cards = f"""
+      <div class="card">
+        <div class="kpi-label">Overall Verdict</div>
+        <p class="kpi-value"><span class="badge {v_cls}">{_esc_html(f["verdict"])}</span></p>
+        <div class="kpi-sub">{_esc_html(f["verdict_help"])}</div>
+      </div>"""
+
+    uc_md_lines = _format_upgrade_conditions_md(f["upgrade_conditions"])
+    if uc_md_lines:
+        uc_items = "".join(f"<li>{_esc_html(line[2:])}</li>" for line in uc_md_lines)
+        uc_html = f'<section class="card" aria-label="Upgrade and clear conditions"><div class="kpi-label">Upgrade / Clear Conditions (Deterministic)</div><ul style="margin:0.4rem 0 0;padding-inline-start:1.2rem;font-size:0.86rem;">{uc_items}</ul></section>'
+    else:
+        uc_html = ""
 
     return f"""<!doctype html>
 <html lang="en">
@@ -673,20 +799,7 @@ def build_html(report: dict) -> str:
     </section>
 
     <section class="kpi-grid" aria-label="Key status metrics">
-      <div class="card">
-        <div class="kpi-label">Overall Verdict</div>
-        <p class="kpi-value"><span class="badge {v_cls}">{_esc_html(f["verdict"])}</span></p>
-        <div class="kpi-sub">{_esc_html(f["verdict_help"])}</div>
-        <details class="verdict-legend">
-          <summary>What do the 4 verdicts mean?</summary>
-          <ul>
-            <li><strong>STAND ASIDE / VETO ACTIVE:</strong> Hard mechanic veto (macro blackout or RED ETF outflows) — pause new buys.</li>
-            <li><strong>TRAP DETECTED (HIGH):</strong> Active bull/bear trap, fake deleveraging, or hollow bounce.</li>
-            <li><strong>CAUTION / TRAP WARNING:</strong> Warning signal active — slow down and check falsifiers.</li>
-            <li><strong>NO OBVIOUS AUTOMATED TRAP (CONDITIONAL):</strong> Clear on closed 4H/1D bars; verify manual items.</li>
-          </ul>
-        </details>
-      </div>
+      {verdict_cards}
       <div class="card">
         <div class="kpi-label">4H Closed Spot</div>
         <p class="kpi-value">{_esc_html(f["spot"])}</p>
@@ -698,6 +811,8 @@ def build_html(report: dict) -> str:
         <div class="kpi-sub">{_esc_html(f["etf_detail"])}</div>
       </div>
     </section>
+
+    {uc_html}
 
     <section class="card" aria-label="Public feed health">
       <div class="kpi-label">Public Feeds</div>

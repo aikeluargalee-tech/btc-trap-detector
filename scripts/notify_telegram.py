@@ -15,14 +15,27 @@ def format_verdict_card(report: Dict[str, Any], diff: Optional[Dict[str, Any]] =
     dt = datetime.fromisoformat(report["evaluated_at_utc"].replace("Z", "+00:00")).astimezone(timezone.utc)
     spot = f"${report['spot_close_4h']:,.2f}" if report.get("spot_close_4h") is not None else "DATA UNAVAILABLE"
     etf = report.get("etf_regime", {})
+    v = report.get("verdict", {})
+    if isinstance(v, dict):
+        tac_v = v.get("tactical_4h_verdict", "UNVERIFIED")
+        mac_v = v.get("macro_regime_posture", "UNVERIFIED")
+        verdict_lines = [
+            f"Tactical 4H Verdict: {tac_v}",
+            f"Macro Regime Posture: {mac_v}",
+        ]
+    else:
+        verdict_lines = [f"Verdict: {v}"]
+
+    etf_line = f"ETF Gate (T+1): {etf.get('verdict', 'UNVERIFIED')} | {etf.get('note', '')}"
+
     pack_no = report.get("pack_number")
     header = f"BTC TRAP DETECTOR VERDICT — Pack #{pack_no}" if pack_no is not None else "BTC TRAP DETECTOR VERDICT"
     lines = [
         header,
         f"Time: {fmt_dual_ts(dt)}",
         f"4H Closed Spot: {spot}",
-        f"Verdict: {report['verdict']}",
-        f"ETF Gate (T+1): {etf.get('verdict', 'UNVERIFIED')} | {etf.get('note', '')}",
+        *verdict_lines,
+        etf_line,
     ]
     if diff:
         if diff.get("activated"):
