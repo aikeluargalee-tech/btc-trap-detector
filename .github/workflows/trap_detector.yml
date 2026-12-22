@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "8 */4 * * *" # 8 min after each closed 4H UTC candle (00:08, 04:08, 08:08, 12:08, 16:08, 20:08 UTC)
   workflow_dispatch:
+    inputs:
+      force_notify:
+        description: "Send Telegram Verdict Card even if state did not change"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: btc-trap-detector-state
@@ -28,7 +34,13 @@ jobs:
           SOSO_API_KEY: ${{ secrets.SOSO_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python scripts/run_detector.py --once --notify --out-file state/latest_report.json
+          FORCE_NOTIFY: ${{ github.event.inputs.force_notify }}
+        run: |
+          if [ "${FORCE_NOTIFY}" = "true" ]; then
+            python scripts/run_detector.py --once --force-notify --out-file state/latest_report.json
+          else
+            python scripts/run_detector.py --once --notify --out-file state/latest_report.json
+          fi
       - name: Render Actions summary, README card, and GitHub Pages HTML
         run: python scripts/render_summary.py
       - name: Commit updated state if changed
