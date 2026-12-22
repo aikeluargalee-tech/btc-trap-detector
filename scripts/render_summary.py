@@ -1,6 +1,7 @@
-"""Render state/latest_report.json into GitHub Actions Job Summary and README live status block."""
+"""Render state/latest_report.json into GitHub Actions Job Summary, README status card, and static docs/index.html."""
 from __future__ import annotations
 
+import html
 import json
 import os
 import sys
@@ -27,15 +28,33 @@ def _fmt_verdict_icon(verdict: str) -> str:
     return "🟢"
 
 
+def _verdict_class(verdict: str) -> str:
+    if "VETO" in verdict:
+        return "sev-veto"
+    if "HIGH" in verdict:
+        return "sev-high"
+    if "WARN" in verdict or "CAUTION" in verdict:
+        return "sev-warn"
+    return "sev-clear"
+
+
 def _fmt_sev(sev: str) -> str:
     return {"VETO": "🛑 VETO", "HIGH": "🔴 HIGH", "WARN": "🟡 WARN", "INFO": "ℹ️ INFO"}.get(sev, "—")
 
 
-def _esc(text: str) -> str:
+def _sev_class(sev: str) -> str:
+    return {"VETO": "sev-veto", "HIGH": "sev-high", "WARN": "sev-warn", "INFO": "sev-info"}.get(sev, "sev-none")
+
+
+def _esc_md(text: str) -> str:
     return str(text).replace("|", "\\|").replace("\n", " ").strip()
 
 
-def build_markdown(report: dict) -> str:
+def _esc_html(text: object) -> str:
+    return html.escape(str(text), quote=True)
+
+
+def _extract_summary_fields(report: dict) -> dict:
     dt = datetime.fromisoformat(report["evaluated_at_utc"].replace("Z", "+00:00")).astimezone(timezone.utc)
     spot = f"${report['spot_close_4h']:,.2f}" if report.get("spot_close_4h") is not None else "DATA UNAVAILABLE — unverified"
     verdict = report.get("verdict", "UNVERIFIED")
@@ -44,53 +63,67 @@ def build_markdown(report: dict) -> str:
     etf_detail = etf.get("note", "DATA UNAVAILABLE — unverified")
     if etf.get("latest_settled_date") and etf.get("latest_settled_flow_usd") is not None:
         flow_m = etf["latest_settled_flow_usd"] / 1e6
-        etf_detail = f"Settled `{etf['latest_settled_date']}`: `{flow_m:+,.2f}M USD`" + (
-            f" · newest `{etf.get('newest_row_date')}` T+1 Pending — unverified" if etf.get("pending_t1") else ""
+        etf_detail = f"Settled {etf['latest_settled_date']}: {flow_m:+,.2f}M USD" + (
+            f" · newest {etf.get('newest_row_date')} T+1 Pending — unverified" if etf.get("pending_t1") else ""
         )
-
     sources = report.get("sources_ok", {})
-    feed_labels = [
-        ("candles_4h", "Binance Vision 4H"),
-        ("candles_1d", "Binance Vision 1D"),
-        ("okx_oi_4h", "OKX OI (oiCcy)"),
-        ("okx_funding", "OKX 8H Funding"),
-        ("sosovalue_etf", "SoSoValue ETF"),
+    feeds = [
+        ("Binance Vision 4H", bool(sources.get("candles_4h"))),
+        ("Binance Vision 1D", bool(sources.get("candles_1d"))),
+        ("OKX OI (oiCcy)", bool(sources.get("okx_oi_4h"))),
+        ("OKX 8H Funding", bool(sources.get("okx_funding"))),
+        ("SoSoValue ETF", bool(sources.get("sosovalue_etf"))),
     ]
-    feed_str = " · ".join(f"{'✅' if sources.get(k) else '❌'} {label}" for k, label in feed_labels)
+    results = report.get("results", [])
+    triggered = [r for r in results if r.get("triggered")]
+    manual = [r["id"] for r in results if r.get("status") in ("MANUAL_ONLY", "UNVERIFIED")]
+    return {
+        "dual_ts": fmt_dual_ts(dt),
+        "spot": spot,
+        "verdict": verdict,
+        "etf_v": etf_v,
+        "etf_detail": etf_detail,
+        "feeds": feeds,
+        "results": results,
+        "triggered": triggered,
+        "manual": manual,
+    }
+
+
+def build_markdown(report: dict) -> str:
+    f = _extract_summary_fields(report)
+    feed_str = " · ".join(f"{'✅' if ok else '❌'} {label}" for label, ok in f["feeds"])
 
     lines = [
-        f"## {_fmt_verdict_icon(verdict)} Live Status — `{verdict}`",
+        f"## {_fmt_verdict_icon(f['verdict'])} Live Status — `{f['verdict']}`",
         "",
         "| Metric | Value |",
         "| :--- | :--- |",
-        f"| **Updated** | `{fmt_dual_ts(dt)}` |",
-        f"| **4H Closed Spot** | **`{spot}`** |",
-        f"| **ETF Gate (T+1)** | **`{etf_v}`** ({etf_detail}) |",
+        f"| **Updated** | `{f['dual_ts']}` |",
+        f"| **4H Closed Spot** | **`{f['spot']}`** |",
+        f"| **ETF Gate (T+1)** | **`{f['etf_v']}`** ({_esc_md(f['etf_detail'])}) |",
         f"| **Public Feeds** | {feed_str} |",
-        f"| **Posture** | 1.0x spot only — alerts falsify bad impulses, never predict targets |",
+        "| **Posture** | 1.0x spot only — alerts falsify bad impulses, never predict targets |",
         "",
     ]
 
-    results = report.get("results", [])
-    triggered = [r for r in results if r.get("triggered")]
-    if triggered:
+    if f["triggered"]:
         lines.extend([
             "### Triggered Flags",
             "",
             "| Severity | ID | Type | Evidence | If-Then Falsifier |",
             "| :--- | :--- | :--- | :--- | :--- |",
         ])
-        for r in triggered:
+        for r in f["triggered"]:
             lines.append(
-                f"| {_fmt_sev(r['severity'])} | `{r['id']}` | `{r['confidence']}` | {_esc(r['evidence'])} | {_esc(r['falsifier'])} |"
+                f"| {_fmt_sev(r['severity'])} | `{r['id']}` | `{r['confidence']}` | {_esc_md(r['evidence'])} | {_esc_md(r['falsifier'])} |"
             )
         lines.append("")
     else:
         lines.extend(["### Triggered Flags", "", "No automated traps triggered on closed 4H/1D bars.", ""])
 
-    manual = [r["id"] for r in results if r.get("status") in ("MANUAL_ONLY", "UNVERIFIED")]
-    if manual:
-        lines.append(f"**Manual / Unverified:** {', '.join(f'`{m}`' for m in manual)}")
+    if f["manual"]:
+        lines.append(f"**Manual / Unverified:** {', '.join(f'`{m}`' for m in f['manual'])}")
         lines.append("")
 
     lines.extend([
@@ -100,12 +133,377 @@ def build_markdown(report: dict) -> str:
         "| ID | Status | Severity | Type | Evidence |",
         "| :--- | :--- | :--- | :--- | :--- |",
     ])
-    for r in results:
+    for r in f["results"]:
         lines.append(
-            f"| `{r['id']}` | `{r['status']}` | {_fmt_sev(r['severity'])} | `{r['confidence']}` | {_esc(r['evidence'])} |"
+            f"| `{r['id']}` | `{r['status']}` | {_fmt_sev(r['severity'])} | `{r['confidence']}` | {_esc_md(r['evidence'])} |"
         )
     lines.extend(["", "</details>", ""])
     return "\n".join(lines)
+
+
+def build_html(report: dict) -> str:
+    f = _extract_summary_fields(report)
+    v_cls = _verdict_class(f["verdict"])
+    etf_cls = {"GREEN": "sev-clear", "AMBER": "sev-warn", "RED": "sev-high"}.get(f["etf_v"], "sev-info")
+
+    feed_pills = "".join(
+        f'<span class="pill {"feed-ok" if ok else "feed-bad"}">{ "✓" if ok else "✕" } {_esc_html(label)}</span>'
+        for label, ok in f["feeds"]
+    )
+
+    if f["triggered"]:
+        trig_rows = "".join(
+            f'<tr>'
+            f'<th scope="row"><code>{_esc_html(r["id"])}</code></th>'
+            f'<td><span class="badge {_sev_class(r["severity"])}">{_esc_html(r["severity"])}</span></td>'
+            f'<td><code>{_esc_html(r["confidence"])}</code></td>'
+            f'<td>{_esc_html(r["evidence"])}</td>'
+            f'<td>{_esc_html(r["falsifier"])}</td>'
+            f'</tr>'
+            for r in f["triggered"]
+        )
+        trig_section = f"""
+      <div tabindex="0" role="region" aria-labelledby="triggered-caption" class="table-wrapper">
+        <table class="tbl-triggered">
+          <caption id="triggered-caption">Triggered Flags</caption>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Severity</th>
+              <th scope="col">Type</th>
+              <th scope="col">Evidence</th>
+              <th scope="col">If-Then Falsifier</th>
+            </tr>
+          </thead>
+          <tbody>{trig_rows}</tbody>
+        </table>
+      </div>"""
+    else:
+        trig_section = '<p class="empty">No automated traps triggered on closed 4H/1D bars.</p>'
+
+    all_rows = "".join(
+        f'<tr>'
+        f'<th scope="row"><code>{_esc_html(r["id"])}</code></th>'
+        f'<td><code>{_esc_html(r["status"])}</code></td>'
+        f'<td><span class="badge {_sev_class(r["severity"])}">{_esc_html(r["severity"])}</span></td>'
+        f'<td><code>{_esc_html(r["confidence"])}</code></td>'
+        f'<td>{_esc_html(r["evidence"])}</td>'
+        f'</tr>'
+        for r in f["results"]
+    )
+
+    manual_html = (
+        " ".join(f'<span class="pill manual-pill"><code>{_esc_html(m)}</code></span>' for m in f["manual"])
+        if f["manual"]
+        else '<span class="muted">None</span>'
+    )
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>BTC Trap Detector — Live Closed-Candle Status</title>
+  <style>
+    :root {{
+      --bg-light: #f6f8fa;
+      --bg-dark: #0d1117;
+      --card-light: #ffffff;
+      --card-dark: #161b22;
+      --head-light: #eef2f6;
+      --head-dark: #21262d;
+      --border-light: #d0d7de;
+      --border-dark: #30363d;
+      --text-light: #1f2328;
+      --text-dark: #e6edf3;
+      --muted-light: #59636e;
+      --muted-dark: #8b949e;
+      --bg: var(--bg-light);
+      --card: var(--card-light);
+      --head: var(--head-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --track: #d8dee4;
+      --thumb: #6e7781;
+      color-scheme: light dark;
+    }}
+    @media (prefers-color-scheme: dark) {{
+      :root {{
+        --bg: var(--bg-dark);
+        --card: var(--card-dark);
+        --head: var(--head-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --track: #161b22;
+        --thumb: #6e7681;
+      }}
+    }}
+    @supports (color: light-dark(white, black)) {{
+      :root {{
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --card: light-dark(var(--card-light), var(--card-dark));
+        --head: light-dark(var(--head-light), var(--head-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --track: light-dark(#d8dee4, #161b22);
+        --thumb: light-dark(#6e7781, #6e7681);
+      }}
+    }}
+    :root {{ scrollbar-color: var(--thumb) var(--track); }}
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }}
+    .container {{
+      max-inline-size: 1120px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+    }}
+    header {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      align-items: baseline;
+      justify-content: space-between;
+      border-block-end: 1px solid var(--border);
+      padding-block-end: 1rem;
+      margin-block-end: 1.25rem;
+    }}
+    h1 {{ font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }}
+    .ts {{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.875rem; color: var(--muted); }}
+    .kpi-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.875rem;
+      margin-block-end: 1.25rem;
+    }}
+    .card {{
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }}
+    .kpi-label {{
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-block-end: 0.35rem;
+    }}
+    .kpi-value {{
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 0;
+      word-break: break-word;
+    }}
+    .kpi-sub {{ font-size: 0.82rem; color: var(--muted); margin-block-start: 0.25rem; }}
+    .pills {{ display: flex; flex-wrap: wrap; gap: 0.45rem; margin-block-start: 0.45rem; }}
+    .pill {{
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      border: 1px solid var(--border);
+      background: var(--head);
+    }}
+    .feed-ok {{ border-color: #2da44e88; color: #2da44e; }}
+    .feed-bad {{ border-color: #cf222e88; color: #cf222e; }}
+    .badge {{
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      border: 1px solid transparent;
+    }}
+    .sev-veto {{ background: #cf222e22; color: #cf222e; border-color: #cf222e66; }}
+    .sev-high {{ background: #e5534b22; color: #e5534b; border-color: #e5534b66; }}
+    .sev-warn {{ background: #d2992222; color: #d29922; border-color: #d2992266; }}
+    .sev-info {{ background: #0969da22; color: #2f81f7; border-color: #2f81f766; }}
+    .sev-clear {{ background: #2da44e22; color: #2da44e; border-color: #2da44e66; }}
+    .sev-none {{ color: var(--muted); border-color: var(--border); }}
+    section {{ margin-block-end: 1.5rem; }}
+    .table-wrapper {{
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(640px, 80vh);
+      container-type: inline-size;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }}
+    table {{
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.875rem;
+    }}
+    caption {{
+      text-align: left;
+      font-weight: 700;
+      font-size: 1rem;
+      padding: 0.85rem 1rem 0.5rem;
+      background: var(--card);
+    }}
+    thead {{
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+    }}
+    thead th {{
+      background: var(--head);
+      text-align: left;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      padding: 0.65rem 0.85rem;
+      border-block: 1px solid var(--border);
+      white-space: nowrap;
+    }}
+    tbody th, tbody td {{
+      padding: 0.7rem 0.85rem;
+      border-block-end: 1px solid var(--border);
+      vertical-align: top;
+      text-align: left;
+    }}
+    tbody th {{
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: var(--card);
+      white-space: nowrap;
+    }}
+    tbody tr:last-child th, tbody tr:last-child td {{ border-block-end: none; }}
+    code {{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82em;
+    }}
+    .tbl-triggered {{
+      --label-2: "Severity";
+      --label-3: "Type";
+      --label-4: "Evidence";
+      --label-5: "If-Then Falsifier";
+    }}
+    .tbl-all {{
+      --label-2: "Status";
+      --label-3: "Severity";
+      --label-4: "Type";
+      --label-5: "Evidence";
+    }}
+    @container (width < 600px) {{
+      table, thead, tbody, tr, th, td {{ display: block; }}
+      thead {{ display: none; }}
+      tr {{
+        margin: 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }}
+      tbody th {{
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        background: var(--head);
+        border-block-end: 1px solid var(--border);
+      }}
+      tbody td {{
+        padding: 0.5rem 0.85rem;
+        border-block-end: 1px solid var(--border);
+      }}
+      tbody td:nth-child(2)::before {{ content: var(--label-2) ": "; font-weight: 600; color: var(--muted); }}
+      tbody td:nth-child(3)::before {{ content: var(--label-3) ": "; font-weight: 600; color: var(--muted); }}
+      tbody td:nth-child(4)::before {{ content: var(--label-4) ": "; font-weight: 600; color: var(--muted); }}
+      tbody td:nth-child(5)::before {{ content: var(--label-5) ": "; font-weight: 600; color: var(--muted); }}
+    }}
+    .empty {{ color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }}
+    .muted {{ color: var(--muted); }}
+    footer {{
+      border-block-start: 1px solid var(--border);
+      padding-block-start: 1rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }}
+    @supports not (scrollbar-color: auto) {{
+      .table-wrapper::-webkit-scrollbar {{ width: 10px; height: 10px; }}
+      .table-wrapper::-webkit-scrollbar-thumb {{ background: var(--thumb); }}
+      .table-wrapper::-webkit-scrollbar-track {{ background: var(--track); }}
+    }}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>BTC Trap Detector</h1>
+        <div class="muted">Standalone 1.0x Spot Edition · Closed 4H/1D Candles</div>
+      </div>
+      <div class="ts">{_esc_html(f["dual_ts"])}</div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Key status metrics">
+      <div class="card">
+        <div class="kpi-label">Overall Verdict</div>
+        <p class="kpi-value"><span class="badge {v_cls}">{_esc_html(f["verdict"])}</span></p>
+        <div class="kpi-sub">Alerts falsify bad impulses, never predict targets.</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">4H Closed Spot</div>
+        <p class="kpi-value">{_esc_html(f["spot"])}</p>
+        <div class="kpi-sub">Source: data-api.binance.vision</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">US Spot ETF Gate (T+1)</div>
+        <p class="kpi-value"><span class="badge {etf_cls}">{_esc_html(f["etf_v"])}</span></p>
+        <div class="kpi-sub">{_esc_html(f["etf_detail"])}</div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Public feed health">
+      <div class="kpi-label">Public Feeds</div>
+      <div class="pills">{feed_pills}</div>
+      <div class="kpi-label" style="margin-block-start: 0.9rem;">Manual / Unverified</div>
+      <div class="pills">{manual_html}</div>
+    </section>
+
+    <section>
+      {trig_section}
+    </section>
+
+    <section>
+      <div tabindex="0" role="region" aria-labelledby="all-caption" class="table-wrapper">
+        <table class="tbl-all">
+          <caption id="all-caption">All 18 Checks (Closed-Candle Snapshot)</caption>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Status</th>
+              <th scope="col">Severity</th>
+              <th scope="col">Type</th>
+              <th scope="col">Evidence</th>
+            </tr>
+          </thead>
+          <tbody>{all_rows}</tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <strong>Posture reminder:</strong> 1.0x spot only — no leverage, margin, perpetuals, or stop-loss advice. Zero fabrication: missing or unsettled feeds show <code>DATA UNAVAILABLE — unverified</code>. Timestamps strictly in <code>UTC</code> and <code>SGT (UTC+8)</code>. Auto-updated every 4H (<code>8 */4 * * *</code> UTC) via GitHub Actions.
+    </footer>
+  </div>
+</body>
+</html>
+"""
 
 
 def update_readme(readme_path: Path, block_md: str) -> bool:
@@ -129,6 +527,21 @@ def update_readme(readme_path: Path, block_md: str) -> bool:
     return False
 
 
+def update_docs_page(docs_dir: Path, html_doc: str) -> bool:
+    docs_dir.mkdir(parents=True, exist_ok=True)
+    nojekyll = docs_dir / ".nojekyll"
+    changed = False
+    if not nojekyll.exists():
+        nojekyll.write_text("", encoding="utf-8")
+        changed = True
+    index_path = docs_dir / "index.html"
+    prev = index_path.read_text(encoding="utf-8") if index_path.exists() else None
+    if prev != html_doc:
+        index_path.write_text(html_doc, encoding="utf-8")
+        changed = True
+    return changed
+
+
 def main() -> int:
     report_path = BASE_DIR / "state" / "latest_report.json"
     if not report_path.exists():
@@ -136,14 +549,16 @@ def main() -> int:
         return 0
     report = json.loads(report_path.read_text(encoding="utf-8"))
     md = build_markdown(report)
+    html_doc = build_html(report)
 
     summary_file = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
     if summary_file:
         with open(summary_file, "a", encoding="utf-8") as f:
             f.write(md + "\n")
 
-    changed = update_readme(BASE_DIR / "README.md", md)
-    print(f"Summary rendered (README updated={changed}).")
+    readme_changed = update_readme(BASE_DIR / "README.md", md)
+    docs_changed = update_docs_page(BASE_DIR / "docs", html_doc)
+    print(f"Summary rendered (README updated={readme_changed}, docs updated={docs_changed}).")
     return 0
 
 

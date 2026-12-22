@@ -29,14 +29,14 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python scripts/run_detector.py --once --notify --out-file state/latest_report.json
-      - name: Render Actions summary & README status card
+      - name: Render Actions summary, README card, and GitHub Pages HTML
         run: python scripts/render_summary.py
       - name: Commit updated state if changed
         run: |
-          if [ -n "$(git status --porcelain state/ README.md)" ]; then
+          if [ -n "$(git status --porcelain state/ README.md docs/)" ]; then
             git config user.name "btc-trap-detector-bot"
             git config user.email "bot@users.noreply.github.com"
-            git add state/state.json state/latest_report.json README.md
+            git add state/state.json state/latest_report.json README.md docs/index.html docs/.nojekyll
             git commit -m "chore(state): update trap detector state [skip ci]"
             git push
           fi

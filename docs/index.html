@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>BTC Trap Detector — Live Closed-Candle Status</title>
+  <style>
+    :root {
+      --bg-light: #f6f8fa;
+      --bg-dark: #0d1117;
+      --card-light: #ffffff;
+      --card-dark: #161b22;
+      --head-light: #eef2f6;
+      --head-dark: #21262d;
+      --border-light: #d0d7de;
+      --border-dark: #30363d;
+      --text-light: #1f2328;
+      --text-dark: #e6edf3;
+      --muted-light: #59636e;
+      --muted-dark: #8b949e;
+      --bg: var(--bg-light);
+      --card: var(--card-light);
+      --head: var(--head-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --track: #d8dee4;
+      --thumb: #6e7781;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --card: var(--card-dark);
+        --head: var(--head-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --track: #161b22;
+        --thumb: #6e7681;
+      }
+    }
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --card: light-dark(var(--card-light), var(--card-dark));
+        --head: light-dark(var(--head-light), var(--head-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --track: light-dark(#d8dee4, #161b22);
+        --thumb: light-dark(#6e7781, #6e7681);
+      }
+    }
+    :root { scrollbar-color: var(--thumb) var(--track); }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-inline-size: 1120px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      align-items: baseline;
+      justify-content: space-between;
+      border-block-end: 1px solid var(--border);
+      padding-block-end: 1rem;
+      margin-block-end: 1.25rem;
+    }
+    h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }
+    .ts { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.875rem; color: var(--muted); }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.875rem;
+      margin-block-end: 1.25rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    .kpi-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-block-end: 0.35rem;
+    }
+    .kpi-value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 0;
+      word-break: break-word;
+    }
+    .kpi-sub { font-size: 0.82rem; color: var(--muted); margin-block-start: 0.25rem; }
+    .pills { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-block-start: 0.45rem; }
+    .pill {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      border: 1px solid var(--border);
+      background: var(--head);
+    }
+    .feed-ok { border-color: #2da44e88; color: #2da44e; }
+    .feed-bad { border-color: #cf222e88; color: #cf222e; }
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      border: 1px solid transparent;
+    }
+    .sev-veto { background: #cf222e22; color: #cf222e; border-color: #cf222e66; }
+    .sev-high { background: #e5534b22; color: #e5534b; border-color: #e5534b66; }
+    .sev-warn { background: #d2992222; color: #d29922; border-color: #d2992266; }
+    .sev-info { background: #0969da22; color: #2f81f7; border-color: #2f81f766; }
+    .sev-clear { background: #2da44e22; color: #2da44e; border-color: #2da44e66; }
+    .sev-none { color: var(--muted); border-color: var(--border); }
+    section { margin-block-end: 1.5rem; }
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(640px, 80vh);
+      container-type: inline-size;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.875rem;
+    }
+    caption {
+      text-align: left;
+      font-weight: 700;
+      font-size: 1rem;
+      padding: 0.85rem 1rem 0.5rem;
+      background: var(--card);
+    }
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+    }
+    thead th {
+      background: var(--head);
+      text-align: left;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      padding: 0.65rem 0.85rem;
+      border-block: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody th, tbody td {
+      padding: 0.7rem 0.85rem;
+      border-block-end: 1px solid var(--border);
+      vertical-align: top;
+      text-align: left;
+    }
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: var(--card);
+      white-space: nowrap;
+    }
+    tbody tr:last-child th, tbody tr:last-child td { border-block-end: none; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82em;
+    }
+    .tbl-triggered {
+      --label-2: "Severity";
+      --label-3: "Type";
+      --label-4: "Evidence";
+      --label-5: "If-Then Falsifier";
+    }
+    .tbl-all {
+      --label-2: "Status";
+      --label-3: "Severity";
+      --label-4: "Type";
+      --label-5: "Evidence";
+    }
+    @container (width < 600px) {
+      table, thead, tbody, tr, th, td { display: block; }
+      thead { display: none; }
+      tr {
+        margin: 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        background: var(--head);
+        border-block-end: 1px solid var(--border);
+      }
+      tbody td {
+        padding: 0.5rem 0.85rem;
+        border-block-end: 1px solid var(--border);
+      }
+      tbody td:nth-child(2)::before { content: var(--label-2) ": "; font-weight: 600; color: var(--muted); }
+      tbody td:nth-child(3)::before { content: var(--label-3) ": "; font-weight: 600; color: var(--muted); }
+      tbody td:nth-child(4)::before { content: var(--label-4) ": "; font-weight: 600; color: var(--muted); }
+      tbody td:nth-child(5)::before { content: var(--label-5) ": "; font-weight: 600; color: var(--muted); }
+    }
+    .empty { color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+    .muted { color: var(--muted); }
+    footer {
+      border-block-start: 1px solid var(--border);
+      padding-block-start: 1rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    @supports not (scrollbar-color: auto) {
+      .table-wrapper::-webkit-scrollbar { width: 10px; height: 10px; }
+      .table-wrapper::-webkit-scrollbar-thumb { background: var(--thumb); }
+      .table-wrapper::-webkit-scrollbar-track { background: var(--track); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>BTC Trap Detector</h1>
+        <div class="muted">Standalone 1.0x Spot Edition · Closed 4H/1D Candles</div>
+      </div>
+      <div class="ts">2026-12-22 00:43 UTC | 2026-12-22 08:43 SGT</div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Key status metrics">
+      <div class="card">
+        <div class="kpi-label">Overall Verdict</div>
+        <p class="kpi-value"><span class="badge sev-warn">CAUTION / TRAP WARNING</span></p>
+        <div class="kpi-sub">Alerts falsify bad impulses, never predict targets.</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">4H Closed Spot</div>
+        <p class="kpi-value">$45,047.52</p>
+        <div class="kpi-sub">Source: data-api.binance.vision</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">US Spot ETF Gate (T+1)</div>
+        <p class="kpi-value"><span class="badge sev-warn">AMBER</span></p>
+        <div class="kpi-sub">Settled 2026-12-18: +12.55M USD</div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Public feed health">
+      <div class="kpi-label">Public Feeds</div>
+      <div class="pills"><span class="pill feed-ok">✓ Binance Vision 4H</span><span class="pill feed-ok">✓ Binance Vision 1D</span><span class="pill feed-ok">✓ OKX OI (oiCcy)</span><span class="pill feed-ok">✓ OKX 8H Funding</span><span class="pill feed-ok">✓ SoSoValue ETF</span></div>
+      <div class="kpi-label" style="margin-block-start: 0.9rem;">Manual / Unverified</div>
+      <div class="pills"><span class="pill manual-pill"><code>trap_05</code></span> <span class="pill manual-pill"><code>trap_06</code></span> <span class="pill manual-pill"><code>trap_08</code></span></div>
+    </section>
+
+    <section>
+      
+      <div tabindex="0" role="region" aria-labelledby="triggered-caption" class="table-wrapper">
+        <table class="tbl-triggered">
+          <caption id="triggered-caption">Triggered Flags</caption>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Severity</th>
+              <th scope="col">Type</th>
+              <th scope="col">Evidence</th>
+              <th scope="col">If-Then Falsifier</th>
+            </tr>
+          </thead>
+          <tbody><tr><th scope="row"><code>trap_07</code></th><td><span class="badge sev-info">INFO</span></td><td><code>heuristic</code></td><td>Crowd stop-pocket awareness (no stop-loss prescribed): equal lows cluster near 44673-44712; sitting 0.11% above round $45,000</td><td>Sweep clears below cluster and reclaims, or price moves well away from the shelf.</td></tr><tr><th scope="row"><code>trap_15</code></th><td><span class="badge sev-warn">WARN</span></td><td><code>heuristic</code></td><td>Spot 45,048 is -48.39% off 90D high 87,279; 200-DMA=68,774; ETF regime=AMBER. Avoid anchoring to old peaks as &#x27;cheap&#x27; while trend/flows remain weak.</td><td>Settled ETF outflows halt (AMBER/GREEN) AND completed 4H reclaim / higher low holds.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <div tabindex="0" role="region" aria-labelledby="all-caption" class="table-wrapper">
+        <table class="tbl-all">
+          <caption id="all-caption">All 18 Checks (Closed-Candle Snapshot)</caption>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Status</th>
+              <th scope="col">Severity</th>
+              <th scope="col">Type</th>
+              <th scope="col">Evidence</th>
+            </tr>
+          </thead>
+          <tbody><tr><th scope="row"><code>trap_01</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>heuristic</code></td><td>Closed 4H green surge (45047.52) sits 8.21% below 4H ceiling 48745.12 vs. 5.64% downside to floor 42507.00 (room/risk=1.46).</td></tr><tr><th scope="row"><code>trap_02</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>heuristic</code></td><td>Latest completed 4H bar (45047.52) did not reject a key 42-bar shelf.</td></tr><tr><th scope="row"><code>trap_03</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>heuristic</code></td><td>No failed 4H breakout re-entry around ceiling 47478.00.</td></tr><tr><th scope="row"><code>trap_04</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>heuristic</code></td><td>No active sweep-and-reclaim spring around floor 42507.00.</td></tr><tr><th scope="row"><code>trap_05</code></th><td><code>MANUAL_ONLY</code></td><td><span class="badge sev-none">NONE</span></td><td><code>heuristic</code></td><td>DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); inspect 24h/48h/3D map manually.</td></tr><tr><th scope="row"><code>trap_06</code></th><td><code>MANUAL_ONLY</code></td><td><span class="badge sev-none">NONE</span></td><td><code>heuristic</code></td><td>DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); discount 7D/30D/90D bands &gt;=6% away.</td></tr><tr><th scope="row"><code>trap_07</code></th><td><code>TRIGGERED</code></td><td><span class="badge sev-info">INFO</span></td><td><code>heuristic</code></td><td>Crowd stop-pocket awareness (no stop-loss prescribed): equal lows cluster near 44673-44712; sitting 0.11% above round $45,000</td></tr><tr><th scope="row"><code>trap_08</code></th><td><code>MANUAL_ONLY</code></td><td><span class="badge sev-none">NONE</span></td><td><code>mechanic</code></td><td>DATA UNAVAILABLE — live L2 order-book spoofing outside 4H closed-candle scope.</td></tr><tr><th scope="row"><code>trap_09</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>mechanic</code></td><td>24H spot -3.00%, OKX USD OI -1.44%, native BTC-unit OI -0.10% (ratio cross-check +1.61%). No fake-deleveraging divergence flagged.</td></tr><tr><th scope="row"><code>trap_10</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>mechanic</code></td><td>Latest funding -0.0017%/8h outside deadband but below persistent tail extremes (2 settlements).</td></tr><tr><th scope="row"><code>trap_11</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>heuristic</code></td><td>12H spot -0.25%, OKX BTC-unit OI -2.40% (no short-covering hollow bounce flagged).</td></tr><tr><th scope="row"><code>trap_12</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>mechanic</code></td><td>Settled US Spot BTC ETF regime=AMBER (latest settled 2026-12-18: $12,551,830; outflow_streak=0d). No unsettled T+1 blank detected.</td></tr><tr><th scope="row"><code>trap_13</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>mechanic</code></td><td>Active weekday session (REGULAR_WEEKDAY); latest 4H move 0.52%.</td></tr><tr><th scope="row"><code>trap_14</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>mechanic</code></td><td>No scheduled FOMC/CPI/PCE/NFP/Deribit-expiry blackout active right now.</td></tr><tr><th scope="row"><code>trap_15</code></th><td><code>TRIGGERED</code></td><td><span class="badge sev-warn">WARN</span></td><td><code>heuristic</code></td><td>Spot 45,048 is -48.39% off 90D high 87,279; 200-DMA=68,774; ETF regime=AMBER. Avoid anchoring to old peaks as &#x27;cheap&#x27; while trend/flows remain weak.</td></tr><tr><th scope="row"><code>trap_16</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>heuristic</code></td><td>4H EMA9(45,550)&gt;EMA21(45,831), RSI=41.9, MACD_hist=-212.3; price sits at 51.1% of 42-bar range [42,507–47,478].</td></tr><tr><th scope="row"><code>b1_regime</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>heuristic</code></td><td>4H ATR(14)=886.7 vs 60-bar median 1,011.1 (0.88x). Volatility within historical baseline.</td></tr><tr><th scope="row"><code>x1_euphoria_exit</code></th><td><code>CLEAR</code></td><td><span class="badge sev-none">NONE</span></td><td><code>heuristic</code></td><td>Bonus exit-risk check: spot -34.5% vs 200-DMA (68,774), latest 8H funding -0.0017%.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <strong>Posture reminder:</strong> 1.0x spot only — no leverage, margin, perpetuals, or stop-loss advice. Zero fabrication: missing or unsettled feeds show <code>DATA UNAVAILABLE — unverified</code>. Timestamps strictly in <code>UTC</code> and <code>SGT (UTC+8)</code>. Auto-updated every 4H (<code>8 */4 * * *</code> UTC) via GitHub Actions.
+    </footer>
+  </div>
+</body>
+</html>
