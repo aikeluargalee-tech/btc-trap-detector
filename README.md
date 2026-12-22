@@ -1,5 +1,52 @@
 # BTC Trap Detector (Standalone 1.0x Spot Edition — v1.1)
 
+<!-- LIVE_STATUS_START -->
+## 🟡 Live Status — `CAUTION / TRAP WARNING`
+
+| Metric | Value |
+| :--- | :--- |
+| **Updated** | `2026-12-22 00:37 UTC | 2026-12-22 08:37 SGT` |
+| **4H Closed Spot** | **`$45,047.52`** |
+| **ETF Gate (T+1)** | **`AMBER`** (Settled `2026-12-18`: `+12.55M USD`) |
+| **Public Feeds** | ✅ Binance Vision 4H · ✅ Binance Vision 1D · ✅ OKX OI (oiCcy) · ✅ OKX 8H Funding · ✅ SoSoValue ETF |
+| **Posture** | 1.0x spot only — alerts falsify bad impulses, never predict targets |
+
+### Triggered Flags
+
+| Severity | ID | Type | Evidence | If-Then Falsifier |
+| :--- | :--- | :--- | :--- | :--- |
+| ℹ️ INFO | `trap_07` | `heuristic` | Crowd stop-pocket awareness (no stop-loss prescribed): equal lows cluster near 44673-44712; sitting 0.11% above round $45,000 | Sweep clears below cluster and reclaims, or price moves well away from the shelf. |
+| 🟡 WARN | `trap_15` | `heuristic` | Spot 45,048 is -48.39% off 90D high 87,279; 200-DMA=68,774; ETF regime=AMBER. Avoid anchoring to old peaks as 'cheap' while trend/flows remain weak. | Settled ETF outflows halt (AMBER/GREEN) AND completed 4H reclaim / higher low holds. |
+
+**Manual / Unverified:** `trap_05`, `trap_06`, `trap_08`
+
+<details>
+<summary>All 18 Checks (Closed-Candle Snapshot)</summary>
+
+| ID | Status | Severity | Type | Evidence |
+| :--- | :--- | :--- | :--- | :--- |
+| `trap_01` | `CLEAR` | — | `heuristic` | Closed 4H green surge (45047.52) sits 8.21% below 4H ceiling 48745.12 vs. 5.64% downside to floor 42507.00 (room/risk=1.46). |
+| `trap_02` | `CLEAR` | — | `heuristic` | Latest completed 4H bar (45047.52) did not reject a key 42-bar shelf. |
+| `trap_03` | `CLEAR` | — | `heuristic` | No failed 4H breakout re-entry around ceiling 47478.00. |
+| `trap_04` | `CLEAR` | — | `heuristic` | No active sweep-and-reclaim spring around floor 42507.00. |
+| `trap_05` | `MANUAL_ONLY` | — | `heuristic` | DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); inspect 24h/48h/3D map manually. |
+| `trap_06` | `MANUAL_ONLY` | — | `heuristic` | DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); discount 7D/30D/90D bands >=6% away. |
+| `trap_07` | `TRIGGERED` | ℹ️ INFO | `heuristic` | Crowd stop-pocket awareness (no stop-loss prescribed): equal lows cluster near 44673-44712; sitting 0.11% above round $45,000 |
+| `trap_08` | `MANUAL_ONLY` | — | `mechanic` | DATA UNAVAILABLE — live L2 order-book spoofing outside 4H closed-candle scope. |
+| `trap_09` | `CLEAR` | — | `mechanic` | 24H spot -3.00%, OKX USD OI -1.08%, native BTC-unit OI +0.17% (ratio cross-check +1.99%). No fake-deleveraging divergence flagged. |
+| `trap_10` | `CLEAR` | — | `mechanic` | Latest funding -0.0017%/8h outside deadband but below persistent tail extremes (2 settlements). |
+| `trap_11` | `CLEAR` | — | `heuristic` | 12H spot -0.25%, OKX BTC-unit OI -2.14% (no short-covering hollow bounce flagged). |
+| `trap_12` | `CLEAR` | — | `mechanic` | Settled US Spot BTC ETF regime=AMBER (latest settled 2026-12-18: $12,551,830; outflow_streak=0d). No unsettled T+1 blank detected. |
+| `trap_13` | `CLEAR` | — | `mechanic` | Active weekday session (REGULAR_WEEKDAY); latest 4H move 0.52%. |
+| `trap_14` | `CLEAR` | — | `mechanic` | No scheduled FOMC/CPI/PCE/NFP/Deribit-expiry blackout active right now. |
+| `trap_15` | `TRIGGERED` | 🟡 WARN | `heuristic` | Spot 45,048 is -48.39% off 90D high 87,279; 200-DMA=68,774; ETF regime=AMBER. Avoid anchoring to old peaks as 'cheap' while trend/flows remain weak. |
+| `trap_16` | `CLEAR` | — | `heuristic` | 4H EMA9(45,550)>EMA21(45,831), RSI=41.9, MACD_hist=-212.3; price sits at 51.1% of 42-bar range [42,507–47,478]. |
+| `b1_regime` | `CLEAR` | — | `heuristic` | 4H ATR(14)=886.7 vs 60-bar median 1,011.1 (0.88x). Volatility within historical baseline. |
+| `x1_euphoria_exit` | `CLEAR` | — | `heuristic` | Bonus exit-risk check: spot -34.5% vs 200-DMA (68,774), latest 8H funding -0.0017%. |
+
+</details>
+<!-- LIVE_STATUS_END -->
+
 Self-contained, deterministic Python trap detector and Google Antigravity Agent Skill built strictly from the 16-article Field Guide + `B1` regime-shift framework (+ `x1_euphoria_exit` bonus bull-top exit-risk check). Zero dependency on other repos, dashboards, paid APIs, or runtime LLM calls.
 
 ## What's New in v1.1 (Dec 22, 2026)
