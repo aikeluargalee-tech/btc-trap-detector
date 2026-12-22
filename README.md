@@ -1,12 +1,12 @@
 # BTC Trap Detector (Standalone 1.0x Spot Edition — v1.1)
 
 <!-- LIVE_STATUS_START -->
-## 🟡 Live Status (Pack #3) — `4H=CLEAR | Macro=BEAR_CAUTION`
+## 🟡 Live Status (Pack #4) — `4H=CLEAR | Macro=BEAR_CAUTION`
 
 | Metric | Value |
 | :--- | :--- |
-| **Pack #** | **`Pack #3`** |
-| **Updated** | `2026-12-22 03:56 UTC | 2026-12-22 11:56 SGT` |
+| **Pack #** | **`Pack #4`** |
+| **Updated** | `2026-12-22 03:58 UTC | 2026-12-22 11:58 SGT` |
 | **Next Update** | `2026-12-22 04:08 UTC | 2026-12-22 12:08 SGT` ([Run workflow manually](https://github.com/aikeluargalee-tech/btc-trap-detector/actions/workflows/trap_detector.yml)) |
 | **Tactical 4H Verdict** | **`CLEAR`** |
 | **Macro Regime Posture** | **`BEAR_CAUTION`** |
@@ -44,9 +44,9 @@
 | `trap_06` | `MANUAL_ONLY` | — | `heuristic` | DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); discount 7D/30D/90D bands >=6% away. |
 | `trap_07` | `TRIGGERED` | ℹ️ INFO | `heuristic` | Crowd stop-pocket awareness (no stop-loss prescribed): equal lows cluster near 44673-44712; sitting 0.11% above round $45,000 |
 | `trap_08` | `MANUAL_ONLY` | — | `mechanic` | DATA UNAVAILABLE — live L2 order-book spoofing outside 4H closed-candle scope. |
-| `trap_09` | `CLEAR` | — | `mechanic` | 24H spot -3.00%, OKX USD OI +0.48%, native BTC-unit OI -0.16% (ratio cross-check +3.59%). No fake-deleveraging divergence flagged. |
+| `trap_09` | `CLEAR` | — | `mechanic` | 24H spot -3.00%, OKX USD OI +0.40%, native BTC-unit OI -0.13% (ratio cross-check +3.51%). No fake-deleveraging divergence flagged. |
 | `trap_10` | `CLEAR` | — | `mechanic` | Latest funding -0.0017%/8h outside deadband but below persistent tail extremes (2 settlements). |
-| `trap_11` | `CLEAR` | — | `heuristic` | 12H spot -0.25%, OKX BTC-unit OI -2.46% (no short-covering hollow bounce flagged). |
+| `trap_11` | `CLEAR` | — | `heuristic` | 12H spot -0.25%, OKX BTC-unit OI -2.44% (no short-covering hollow bounce flagged). |
 | `trap_12` | `CLEAR` | ℹ️ INFO | `mechanic` | Settled US Spot BTC ETF regime=AMBER (latest settled 2026-12-18: $12,551,830; outflow_streak=0d). T+1 Pending — unverified: expected NYSE session 2026-12-21 not yet settled (lag=1 trading day; never assume $0 flow). |
 | `trap_13` | `CLEAR` | — | `mechanic` | Active weekday session (REGULAR_WEEKDAY); latest 4H move 0.52%. |
 | `trap_14` | `CLEAR` | — | `mechanic` | No scheduled FOMC/CPI/PCE/NFP/Deribit-expiry blackout active right now. |
