@@ -345,7 +345,8 @@ def detect_trap_16(c4h: List[Dict], cfg: Dict) -> Dict:
     spent_pct = ((closes[-1] - sup_low) / (res_high - sup_low) * 100.0) if (res_high - sup_low) > 0 else 50.0
     all_green = (ef[-1] > es[-1]) and (rsi >= cfg.get("rsi_confirm_level", 55.0)) and (macd_h > 0)
     triggered = bool(all_green and spent_pct >= cfg.get("swing_spent_pct_min", 70.0))
-    ev = f"4H EMA9({ef[-1]:,.0f})>EMA21({es[-1]:,.0f}), RSI={rsi:.1f}, MACD_hist={macd_h:+.1f}; price sits at {spent_pct:.1f}% of 42-bar range [{sup_low:,.0f}–{res_high:,.0f}]." + (" LAGGING CONFIRMATION FOMO: redundant oscillators aligned near overhead ceiling." if triggered else "")
+    ema_cmp = ">" if ef[-1] > es[-1] else "<="
+    ev = f"4H EMA9({ef[-1]:,.0f}){ema_cmp}EMA21({es[-1]:,.0f}), RSI={rsi:.1f}, MACD_hist={macd_h:+.1f}; price sits at {spent_pct:.1f}% of 42-bar range [{sup_low:,.0f}–{res_high:,.0f}]." + (" LAGGING CONFIRMATION FOMO: redundant oscillators aligned near overhead ceiling." if triggered else "")
     return _res("trap_16", "TRIGGERED" if triggered else "CLEAR", triggered, "WARN" if triggered else "NONE", "heuristic", ev,
                 "Pullback toward structural support or clean breakout-and-retest resetting room.",
                 {"spent_range_pct": round(spent_pct, 1), "rsi14": round(rsi, 1), "macd_hist": round(macd_h, 2), "all_green": all_green})
