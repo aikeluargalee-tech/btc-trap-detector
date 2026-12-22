@@ -138,7 +138,11 @@ class TestTrapDetector(unittest.TestCase):
         self.assertEqual(len(rep["results"]), 18)
         d1 = compute_diff({}, rep)
         self.assertTrue(d1["should_notify"])
-        self.assertFalse(compute_diff(d1["next_state"], rep)["should_notify"])
+        self.assertEqual(d1["pack_number"], 1)
+        self.assertEqual(d1["next_state"]["pack_number"], 1)
+        d2 = compute_diff(d1["next_state"], rep)
+        self.assertFalse(d2["should_notify"])
+        self.assertEqual(d2["pack_number"], 2)
         # INFO-only trigger must NOT notify Telegram
         info_rep = dict(rep)
         info_rep["results"] = list(rep["results"]) + [{"id": "trap_info_test", "triggered": True, "severity": "INFO"}]

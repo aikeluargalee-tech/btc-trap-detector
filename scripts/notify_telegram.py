@@ -15,8 +15,10 @@ def format_verdict_card(report: Dict[str, Any], diff: Optional[Dict[str, Any]] =
     dt = datetime.fromisoformat(report["evaluated_at_utc"].replace("Z", "+00:00")).astimezone(timezone.utc)
     spot = f"${report['spot_close_4h']:,.2f}" if report.get("spot_close_4h") is not None else "DATA UNAVAILABLE"
     etf = report.get("etf_regime", {})
+    pack_no = report.get("pack_number")
+    header = f"BTC TRAP DETECTOR VERDICT — Pack #{pack_no}" if pack_no is not None else "BTC TRAP DETECTOR VERDICT"
     lines = [
-        "BTC TRAP DETECTOR VERDICT",
+        header,
         f"Time: {fmt_dual_ts(dt)}",
         f"4H Closed Spot: {spot}",
         f"Verdict: {report['verdict']}",

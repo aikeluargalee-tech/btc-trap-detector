@@ -45,6 +45,7 @@ def main() -> int:
     report = run_all_detectors(snapshot, rules, cal_data)
     prev = load_state(args.state_file)
     diff = compute_diff(prev, report)
+    report["pack_number"] = diff["pack_number"]
     card = format_verdict_card(report, diff)
 
     if args.out_file:

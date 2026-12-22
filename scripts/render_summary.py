@@ -78,6 +78,7 @@ def _extract_summary_fields(report: dict) -> dict:
     triggered = [r for r in results if r.get("triggered")]
     manual = [r["id"] for r in results if r.get("status") in ("MANUAL_ONLY", "UNVERIFIED")]
     return {
+        "pack_no": report.get("pack_number"),
         "dual_ts": fmt_dual_ts(dt),
         "spot": spot,
         "verdict": verdict,
@@ -94,11 +95,13 @@ def build_markdown(report: dict) -> str:
     f = _extract_summary_fields(report)
     feed_str = " · ".join(f"{'✅' if ok else '❌'} {label}" for label, ok in f["feeds"])
 
+    pack_label = f"Pack #{f['pack_no']}" if f["pack_no"] is not None else "Pack #—"
     lines = [
-        f"## {_fmt_verdict_icon(f['verdict'])} Live Status — `{f['verdict']}`",
+        f"## {_fmt_verdict_icon(f['verdict'])} Live Status ({pack_label}) — `{f['verdict']}`",
         "",
         "| Metric | Value |",
         "| :--- | :--- |",
+        f"| **Pack #** | **`{pack_label}`** |",
         f"| **Updated** | `{f['dual_ts']}` |",
         f"| **4H Closed Spot** | **`{f['spot']}`** |",
         f"| **ETF Gate (T+1)** | **`{f['etf_v']}`** ({_esc_md(f['etf_detail'])}) |",
@@ -147,6 +150,7 @@ def build_data_packet(report: dict) -> str:
     feed_line = ", ".join(f"{label}={'OK' if ok else 'UNAVAILABLE'}" for label, ok in f["feeds"])
     manual_line = ", ".join(f["manual"]) if f["manual"] else "None"
 
+    pack_label = f"Pack #{f['pack_no']}" if f["pack_no"] is not None else "Pack #—"
     lines = [
         "You are reviewing a live closed-candle BTC Trap Detector snapshot (1.0x spot only).",
         "Rules:",
@@ -161,7 +165,8 @@ def build_data_packet(report: dict) -> str:
         "3. State the exact closed-candle condition that would upgrade or clear the current verdict.",
         "4. List what I should verify manually (trap_05, trap_06, trap_08) before acting.",
         "",
-        "--- BTC TRAP DETECTOR DATA PACKET ---",
+        f"--- BTC TRAP DETECTOR DATA PACKET ({pack_label}) ---",
+        f"Pack: {pack_label}",
         f"Timestamp: {f['dual_ts']}",
         f"Overall Verdict: {f['verdict']}",
         f"4H Closed Spot: {f['spot']}",
@@ -191,6 +196,7 @@ def build_data_packet(report: dict) -> str:
 def build_html(report: dict) -> str:
     f = _extract_summary_fields(report)
     packet_text = build_data_packet(report)
+    pack_label = f"Pack #{f['pack_no']}" if f["pack_no"] is not None else "Pack #—"
     v_cls = _verdict_class(f["verdict"])
     etf_cls = {"GREEN": "sev-clear", "AMBER": "sev-warn", "RED": "sev-high"}.get(f["etf_v"], "sev-info")
 
@@ -581,6 +587,7 @@ def build_html(report: dict) -> str:
         <div class="muted">Standalone 1.0x Spot Edition · Closed 4H/1D Candles</div>
       </div>
       <div class="header-actions">
+        <span class="pill" aria-label="Data packet number"><strong>{_esc_html(pack_label)}</strong></span>
         <div class="ts">{_esc_html(f["dual_ts"])}</div>
         <span class="copy">
           <button type="button" class="copy-button" command="--copy" commandfor="data-packet">

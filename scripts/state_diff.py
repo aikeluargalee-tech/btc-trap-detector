@@ -35,6 +35,7 @@ def compute_diff(prev: Dict[str, Any], report: Dict[str, Any]) -> Dict[str, Any]
     verdict_changed = prev.get("verdict") != report.get("verdict")
     sources_prev, sources_curr = prev.get("sources_ok", {}), report.get("sources_ok", {})
     source_regressed = any(sources_prev.get(k) is True and sources_curr.get(k) is False for k in sources_curr)
+    pack_number = int(prev.get("pack_number", 0)) + 1
     return {
         "should_notify": bool(activated or escalated or cleared or verdict_changed or source_regressed or not prev),
         "activated": sorted(activated),
@@ -42,7 +43,9 @@ def compute_diff(prev: Dict[str, Any], report: Dict[str, Any]) -> Dict[str, Any]
         "cleared": sorted(cleared),
         "verdict_changed": verdict_changed,
         "source_regressed": source_regressed,
+        "pack_number": pack_number,
         "next_state": {
+            "pack_number": pack_number,
             "last_run_utc": report.get("evaluated_at_utc"),
             "verdict": report.get("verdict"),
             "active_severities": curr_map,
