@@ -233,6 +233,91 @@
       font-size: 0.82rem;
       color: var(--muted);
     }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem 1rem;
+    }
+    .copy {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .copy-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-inline-size: 24px;
+      min-block-size: 36px;
+      padding: 0.4rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font: 600 0.85rem/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .copy-button:hover { background: var(--head); }
+    .copy-button:focus-visible { outline: 2px solid #2f81f7; outline-offset: 2px; }
+    .copy-button[data-copied] { border-color: #2da44e; color: #2da44e; }
+    .copy-button[data-failed] { border-color: #cf222e; color: #cf222e; }
+    .copy-button .icon-check { display: none; }
+    .copy-button[data-copied] .icon-copy { display: none; }
+    .copy-button[data-copied] .icon-check { display: inline; }
+    .tip {
+      position: absolute;
+      inset-block-start: calc(100% + 6px);
+      inset-inline-end: 0;
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+      background: var(--head);
+      color: var(--text);
+      border: 1px solid var(--border);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-2px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      z-index: 10;
+    }
+    .copy-button[data-copied] + .tip,
+    .copy-button[data-failed] + .tip {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .copy-button, .tip { transition: opacity 0.15s ease; transform: none; }
+    }
+    details.packet-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    details.packet-box summary {
+      cursor: pointer;
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      background: var(--head);
+      user-select: none;
+    }
+    .packet-pre {
+      margin: 0;
+      padding: 1rem;
+      overflow: auto;
+      max-block-size: 360px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border-block-start: 1px solid var(--border);
+    }
     @supports not (scrollbar-color: auto) {
       .table-wrapper::-webkit-scrollbar { width: 10px; height: 10px; }
       .table-wrapper::-webkit-scrollbar-thumb { background: var(--thumb); }
@@ -247,7 +332,22 @@
         <h1>BTC Trap Detector</h1>
         <div class="muted">Standalone 1.0x Spot Edition · Closed 4H/1D Candles</div>
       </div>
-      <div class="ts">2026-12-22 00:43 UTC | 2026-12-22 08:43 SGT</div>
+      <div class="header-actions">
+        <div class="ts">2026-12-22 00:43 UTC | 2026-12-22 08:43 SGT</div>
+        <span class="copy">
+          <button type="button" class="copy-button" command="--copy" commandfor="data-packet">
+            <svg class="icon-copy" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="5" width="9" height="9" rx="1.5"></rect>
+              <path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5v-7A1.5 1.5 0 0 1 2.5 1h7A1.5 1.5 0 0 1 11 2.5V3"></path>
+            </svg>
+            <svg class="icon-check" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 8.5l3 3 7-7"></path>
+            </svg>
+            <span>Copy Data Packet</span>
+          </button>
+          <span class="tip" role="status"></span>
+        </span>
+      </div>
     </header>
 
     <section class="kpi-grid" aria-label="Key status metrics">
@@ -273,6 +373,58 @@
       <div class="pills"><span class="pill feed-ok">✓ Binance Vision 4H</span><span class="pill feed-ok">✓ Binance Vision 1D</span><span class="pill feed-ok">✓ OKX OI (oiCcy)</span><span class="pill feed-ok">✓ OKX 8H Funding</span><span class="pill feed-ok">✓ SoSoValue ETF</span></div>
       <div class="kpi-label" style="margin-block-start: 0.9rem;">Manual / Unverified</div>
       <div class="pills"><span class="pill manual-pill"><code>trap_05</code></span> <span class="pill manual-pill"><code>trap_06</code></span> <span class="pill manual-pill"><code>trap_08</code></span></div>
+    </section>
+
+    <section aria-label="Copyable AI data packet">
+      <details class="packet-box">
+        <summary>Preview Data Packet (Prompt + Full 18-Check Snapshot)</summary>
+        <pre tabindex="0" class="packet-pre"><code id="data-packet">You are reviewing a live closed-candle BTC Trap Detector snapshot (1.0x spot only).
+Rules:
+- Never suggest leverage, margin, perpetuals, or tight stop-loss orders (treat trap_07 strictly as crowd stop-pocket awareness).
+- Zero fabrication: treat any DATA UNAVAILABLE — unverified or MANUAL_ONLY item as unknown (never $0 or guessed).
+- Report all timestamps strictly in UTC and SGT (UTC+8).
+- Distinguish mechanic vs heuristic flags, and include explicit If-Then falsifiers.
+
+Task:
+1. Summarize the current trap posture and US Spot ETF flow regime in 3 concise bullets.
+2. Name the #1 risk of a bad buy or panic-sell impulse right now.
+3. State the exact closed-candle condition that would upgrade or clear the current verdict.
+4. List what I should verify manually (trap_05, trap_06, trap_08) before acting.
+
+--- BTC TRAP DETECTOR DATA PACKET ---
+Timestamp: 2026-12-22 00:43 UTC | 2026-12-22 08:43 SGT
+Overall Verdict: CAUTION / TRAP WARNING
+4H Closed Spot: $45,047.52
+ETF Gate (T+1): AMBER | Settled 2026-12-18: +12.55M USD (outflow_streak=0d, inflow_streak=1d)
+Public Feeds: Binance Vision 4H=OK, Binance Vision 1D=OK, OKX OI (oiCcy)=OK, OKX 8H Funding=OK, SoSoValue ETF=OK
+Manual / Unverified: trap_05, trap_06, trap_08
+
+Triggered Flags:
+- [INFO] trap_07 (heuristic): Crowd stop-pocket awareness (no stop-loss prescribed): equal lows cluster near 44673-44712; sitting 0.11% above round $45,000
+  If-Then falsifier: Sweep clears below cluster and reclaims, or price moves well away from the shelf.
+- [WARN] trap_15 (heuristic): Spot 45,048 is -48.39% off 90D high 87,279; 200-DMA=68,774; ETF regime=AMBER. Avoid anchoring to old peaks as &#x27;cheap&#x27; while trend/flows remain weak.
+  If-Then falsifier: Settled ETF outflows halt (AMBER/GREEN) AND completed 4H reclaim / higher low holds.
+
+All 18 Checks (Closed-Candle Snapshot):
+- trap_01 | CLEAR | NONE | heuristic | Closed 4H green surge (45047.52) sits 8.21% below 4H ceiling 48745.12 vs. 5.64% downside to floor 42507.00 (room/risk=1.46). | metrics={&quot;close&quot;:45047.52,&quot;dist_dn_pct&quot;:5.64,&quot;dist_up_pct&quot;:8.21,&quot;res_4h&quot;:48745.12,&quot;room_to_risk&quot;:1.46,&quot;sup_4h&quot;:42507.0}
+- trap_02 | CLEAR | NONE | heuristic | Latest completed 4H bar (45047.52) did not reject a key 42-bar shelf. | metrics={&quot;lower_wick_ratio&quot;:0.446,&quot;upper_wick_ratio&quot;:0.254}
+- trap_03 | CLEAR | NONE | heuristic | No failed 4H breakout re-entry around ceiling 47478.00. | metrics={&quot;ceiling&quot;:47478.0,&quot;last_close&quot;:45047.52}
+- trap_04 | CLEAR | NONE | heuristic | No active sweep-and-reclaim spring around floor 42507.00. | metrics={&quot;floor&quot;:42507.0,&quot;last_close&quot;:45047.52,&quot;vol_spike&quot;:false}
+- trap_05 | MANUAL_ONLY | NONE | heuristic | DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); inspect 24h/48h/3D map manually.
+- trap_06 | MANUAL_ONLY | NONE | heuristic | DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); discount 7D/30D/90D bands &gt;=6% away.
+- trap_07 | TRIGGERED | INFO | heuristic | Crowd stop-pocket awareness (no stop-loss prescribed): equal lows cluster near 44673-44712; sitting 0.11% above round $45,000 | metrics={&quot;dist_round_pct&quot;:0.11,&quot;equal_low_cluster&quot;:[44673.05,44712.33],&quot;nearest_round&quot;:45000}
+- trap_08 | MANUAL_ONLY | NONE | mechanic | DATA UNAVAILABLE — live L2 order-book spoofing outside 4H closed-candle scope.
+- trap_09 | CLEAR | NONE | mechanic | 24H spot -3.00%, OKX USD OI -1.44%, native BTC-unit OI -0.10% (ratio cross-check +1.61%). No fake-deleveraging divergence flagged. | metrics={&quot;implied_coin_oi_pct&quot;:1.61,&quot;native_coin_oi_pct&quot;:-0.1,&quot;oi_coin_now&quot;:31185.6,&quot;spot_pct&quot;:-3.0,&quot;usd_oi_pct&quot;:-1.44}
+- trap_10 | CLEAR | NONE | mechanic | Latest funding -0.0017%/8h outside deadband but below persistent tail extremes (2 settlements). | metrics={&quot;annualized_approx_pct&quot;:-1.86,&quot;in_deadband&quot;:false,&quot;latest_funding_8h_pct&quot;:-0.0017,&quot;oi_coin_trend&quot;:&quot;FALLING (-2.54%)&quot;}
+- trap_11 | CLEAR | NONE | heuristic | 12H spot -0.25%, OKX BTC-unit OI -2.40% (no short-covering hollow bounce flagged). | metrics={&quot;coin_oi_12h_pct&quot;:-2.4,&quot;etf_regime&quot;:&quot;AMBER&quot;,&quot;spot_12h_pct&quot;:-0.25}
+- trap_12 | CLEAR | NONE | mechanic | Settled US Spot BTC ETF regime=AMBER (latest settled 2026-12-18: $12,551,830; outflow_streak=0d). No unsettled T+1 blank detected. | metrics={&quot;inflow_streak_days&quot;:1,&quot;latest_settled_date&quot;:&quot;2026-12-18&quot;,&quot;latest_settled_flow_usd&quot;:12551830.03,&quot;newest_row_date&quot;:&quot;2026-12-18&quot;,&quot;note&quot;:&quot;Settled&quot;,&quot;outflow_streak_days&quot;:0,&quot;pending_t1&quot;:false,&quot;verdict&quot;:&quot;AMBER&quot;}
+- trap_13 | CLEAR | NONE | mechanic | Active weekday session (REGULAR_WEEKDAY); latest 4H move 0.52%. | metrics={&quot;holiday&quot;:{&quot;is_early_close&quot;:false,&quot;is_holiday&quot;:false,&quot;label&quot;:null,&quot;status&quot;:&quot;REGULAR_WEEKDAY&quot;},&quot;move_pct&quot;:0.52,&quot;vol_ratio&quot;:1.11,&quot;weekend&quot;:false}
+- trap_14 | CLEAR | NONE | mechanic | No scheduled FOMC/CPI/PCE/NFP/Deribit-expiry blackout active right now. | metrics={&quot;active_blackouts&quot;:[],&quot;upcoming_24h&quot;:[]}
+- trap_15 | TRIGGERED | WARN | heuristic | Spot 45,048 is -48.39% off 90D high 87,279; 200-DMA=68,774; ETF regime=AMBER. Avoid anchoring to old peaks as &#x27;cheap&#x27; while trend/flows remain weak. | metrics={&quot;drawdown_90d_pct&quot;:-48.39,&quot;etf_regime&quot;:&quot;AMBER&quot;,&quot;high_90d&quot;:87278.54,&quot;sma200&quot;:68773.51,&quot;spot&quot;:45047.52}
+- trap_16 | CLEAR | NONE | heuristic | 4H EMA9(45,550)&gt;EMA21(45,831), RSI=41.9, MACD_hist=-212.3; price sits at 51.1% of 42-bar range [42,507–47,478]. | metrics={&quot;all_green&quot;:false,&quot;macd_hist&quot;:-212.33,&quot;rsi14&quot;:41.9,&quot;spent_range_pct&quot;:51.1}
+- b1_regime | CLEAR | NONE | heuristic | 4H ATR(14)=886.7 vs 60-bar median 1,011.1 (0.88x). Volatility within historical baseline. | metrics={&quot;atr&quot;:886.7,&quot;atr_ratio&quot;:0.88,&quot;median_atr&quot;:1011.1}
+- x1_euphoria_exit | CLEAR | NONE | heuristic | Bonus exit-risk check: spot -34.5% vs 200-DMA (68,774), latest 8H funding -0.0017%. | metrics={&quot;ext_above_200dma_pct&quot;:-34.5,&quot;latest_funding_8h_pct&quot;:-0.0017}</code></pre>
+      </details>
     </section>
 
     <section>
@@ -316,5 +468,54 @@
       <strong>Posture reminder:</strong> 1.0x spot only — no leverage, margin, perpetuals, or stop-loss advice. Zero fabrication: missing or unsettled feeds show <code>DATA UNAVAILABLE — unverified</code>. Timestamps strictly in <code>UTC</code> and <code>SGT (UTC+8)</code>. Auto-updated every 4H (<code>8 */4 * * *</code> UTC) via GitHub Actions.
     </footer>
   </div>
+  <script>
+    const timers = new WeakMap();
+    let lastMessage = '';
+
+    function report(button, ok) {
+      const tip = button.nextElementSibling;
+      clearTimeout(timers.get(button));
+      button.removeAttribute('data-copied');
+      button.removeAttribute('data-failed');
+      let message = ok ? 'Copied' : 'Copy failed';
+      if (message === lastMessage) message += ' ';
+      lastMessage = message;
+      tip.textContent = '';
+      void button.offsetWidth;
+      button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+      requestAnimationFrame(() => { tip.textContent = message; });
+      timers.set(button, setTimeout(() => {
+        button.removeAttribute('data-copied');
+        button.removeAttribute('data-failed');
+        tip.textContent = '';
+      }, 2000));
+    }
+
+    async function copy(button, target) {
+      // Read textContent so copying still succeeds while the preview <details> is collapsed.
+      const text = (target.textContent || '').trim();
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        report(button, true);
+      } catch {
+        report(button, false);
+      }
+    }
+
+    if ('CommandEvent' in window) {
+      document.addEventListener('command', (event) => {
+        if (event.command === '--copy') copy(event.source, event.target);
+      }, true);
+    } else {
+      document.addEventListener('click', (event) => {
+        if (event.defaultPrevented) return;
+        const button = event.target.closest('button[command="--copy"]');
+        if (!button) return;
+        const target = document.getElementById(button.getAttribute('commandfor'));
+        if (target) copy(button, target);
+      });
+    }
+  </script>
 </body>
 </html>

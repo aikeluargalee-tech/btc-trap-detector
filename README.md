@@ -7,7 +7,7 @@
 | :--- | :--- |
 | **Updated** | `2026-12-22 00:43 UTC | 2026-12-22 08:43 SGT` |
 | **4H Closed Spot** | **`$45,047.52`** |
-| **ETF Gate (T+1)** | **`AMBER`** (Settled `2026-12-18`: `+12.55M USD`) |
+| **ETF Gate (T+1)** | **`AMBER`** (Settled 2026-12-18: +12.55M USD) |
 | **Public Feeds** | ✅ Binance Vision 4H · ✅ Binance Vision 1D · ✅ OKX OI (oiCcy) · ✅ OKX 8H Funding · ✅ SoSoValue ETF |
 | **Posture** | 1.0x spot only — alerts falsify bad impulses, never predict targets |
 

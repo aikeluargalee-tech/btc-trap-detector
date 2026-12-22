@@ -141,8 +141,56 @@ def build_markdown(report: dict) -> str:
     return "\n".join(lines)
 
 
+def build_data_packet(report: dict) -> str:
+    f = _extract_summary_fields(report)
+    etf = report.get("etf_regime", {})
+    feed_line = ", ".join(f"{label}={'OK' if ok else 'UNAVAILABLE'}" for label, ok in f["feeds"])
+    manual_line = ", ".join(f["manual"]) if f["manual"] else "None"
+
+    lines = [
+        "You are reviewing a live closed-candle BTC Trap Detector snapshot (1.0x spot only).",
+        "Rules:",
+        "- Never suggest leverage, margin, perpetuals, or tight stop-loss orders (treat trap_07 strictly as crowd stop-pocket awareness).",
+        "- Zero fabrication: treat any DATA UNAVAILABLE — unverified or MANUAL_ONLY item as unknown (never $0 or guessed).",
+        "- Report all timestamps strictly in UTC and SGT (UTC+8).",
+        "- Distinguish mechanic vs heuristic flags, and include explicit If-Then falsifiers.",
+        "",
+        "Task:",
+        "1. Summarize the current trap posture and US Spot ETF flow regime in 3 concise bullets.",
+        "2. Name the #1 risk of a bad buy or panic-sell impulse right now.",
+        "3. State the exact closed-candle condition that would upgrade or clear the current verdict.",
+        "4. List what I should verify manually (trap_05, trap_06, trap_08) before acting.",
+        "",
+        "--- BTC TRAP DETECTOR DATA PACKET ---",
+        f"Timestamp: {f['dual_ts']}",
+        f"Overall Verdict: {f['verdict']}",
+        f"4H Closed Spot: {f['spot']}",
+        f"ETF Gate (T+1): {f['etf_v']} | {f['etf_detail']} (outflow_streak={etf.get('outflow_streak_days', 0)}d, inflow_streak={etf.get('inflow_streak_days', 0)}d)",
+        f"Public Feeds: {feed_line}",
+        f"Manual / Unverified: {manual_line}",
+        "",
+        "Triggered Flags:",
+    ]
+
+    if f["triggered"]:
+        for r in f["triggered"]:
+            lines.append(f"- [{r['severity']}] {r['id']} ({r['confidence']}): {r['evidence']}")
+            lines.append(f"  If-Then falsifier: {r['falsifier']}")
+    else:
+        lines.append("- None triggered on closed 4H/1D bars.")
+
+    lines.extend(["", "All 18 Checks (Closed-Candle Snapshot):"])
+    for r in f["results"]:
+        metrics = r.get("metrics") or {}
+        m_str = f" | metrics={json.dumps(metrics, separators=(',', ':'), sort_keys=True)}" if metrics else ""
+        lines.append(f"- {r['id']} | {r['status']} | {r['severity']} | {r['confidence']} | {r['evidence']}{m_str}")
+
+    return "\n".join(lines)
+
+
 def build_html(report: dict) -> str:
     f = _extract_summary_fields(report)
+    packet_text = build_data_packet(report)
     v_cls = _verdict_class(f["verdict"])
     etf_cls = {"GREEN": "sev-clear", "AMBER": "sev-warn", "RED": "sev-high"}.get(f["etf_v"], "sev-info")
 
@@ -433,6 +481,91 @@ def build_html(report: dict) -> str:
       font-size: 0.82rem;
       color: var(--muted);
     }}
+    .header-actions {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem 1rem;
+    }}
+    .copy {{
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }}
+    .copy-button {{
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-inline-size: 24px;
+      min-block-size: 36px;
+      padding: 0.4rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font: 600 0.85rem/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }}
+    .copy-button:hover {{ background: var(--head); }}
+    .copy-button:focus-visible {{ outline: 2px solid #2f81f7; outline-offset: 2px; }}
+    .copy-button[data-copied] {{ border-color: #2da44e; color: #2da44e; }}
+    .copy-button[data-failed] {{ border-color: #cf222e; color: #cf222e; }}
+    .copy-button .icon-check {{ display: none; }}
+    .copy-button[data-copied] .icon-copy {{ display: none; }}
+    .copy-button[data-copied] .icon-check {{ display: inline; }}
+    .tip {{
+      position: absolute;
+      inset-block-start: calc(100% + 6px);
+      inset-inline-end: 0;
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+      background: var(--head);
+      color: var(--text);
+      border: 1px solid var(--border);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-2px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      z-index: 10;
+    }}
+    .copy-button[data-copied] + .tip,
+    .copy-button[data-failed] + .tip {{
+      opacity: 1;
+      transform: translateY(0);
+    }}
+    @media (prefers-reduced-motion: reduce) {{
+      .copy-button, .tip {{ transition: opacity 0.15s ease; transform: none; }}
+    }}
+    details.packet-box {{
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }}
+    details.packet-box summary {{
+      cursor: pointer;
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      background: var(--head);
+      user-select: none;
+    }}
+    .packet-pre {{
+      margin: 0;
+      padding: 1rem;
+      overflow: auto;
+      max-block-size: 360px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border-block-start: 1px solid var(--border);
+    }}
     @supports not (scrollbar-color: auto) {{
       .table-wrapper::-webkit-scrollbar {{ width: 10px; height: 10px; }}
       .table-wrapper::-webkit-scrollbar-thumb {{ background: var(--thumb); }}
@@ -447,7 +580,22 @@ def build_html(report: dict) -> str:
         <h1>BTC Trap Detector</h1>
         <div class="muted">Standalone 1.0x Spot Edition · Closed 4H/1D Candles</div>
       </div>
-      <div class="ts">{_esc_html(f["dual_ts"])}</div>
+      <div class="header-actions">
+        <div class="ts">{_esc_html(f["dual_ts"])}</div>
+        <span class="copy">
+          <button type="button" class="copy-button" command="--copy" commandfor="data-packet">
+            <svg class="icon-copy" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="5" width="9" height="9" rx="1.5"></rect>
+              <path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5v-7A1.5 1.5 0 0 1 2.5 1h7A1.5 1.5 0 0 1 11 2.5V3"></path>
+            </svg>
+            <svg class="icon-check" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 8.5l3 3 7-7"></path>
+            </svg>
+            <span>Copy Data Packet</span>
+          </button>
+          <span class="tip" role="status"></span>
+        </span>
+      </div>
     </header>
 
     <section class="kpi-grid" aria-label="Key status metrics">
@@ -473,6 +621,13 @@ def build_html(report: dict) -> str:
       <div class="pills">{feed_pills}</div>
       <div class="kpi-label" style="margin-block-start: 0.9rem;">Manual / Unverified</div>
       <div class="pills">{manual_html}</div>
+    </section>
+
+    <section aria-label="Copyable AI data packet">
+      <details class="packet-box">
+        <summary>Preview Data Packet (Prompt + Full 18-Check Snapshot)</summary>
+        <pre tabindex="0" class="packet-pre"><code id="data-packet">{_esc_html(packet_text)}</code></pre>
+      </details>
     </section>
 
     <section>
@@ -501,6 +656,55 @@ def build_html(report: dict) -> str:
       <strong>Posture reminder:</strong> 1.0x spot only — no leverage, margin, perpetuals, or stop-loss advice. Zero fabrication: missing or unsettled feeds show <code>DATA UNAVAILABLE — unverified</code>. Timestamps strictly in <code>UTC</code> and <code>SGT (UTC+8)</code>. Auto-updated every 4H (<code>8 */4 * * *</code> UTC) via GitHub Actions.
     </footer>
   </div>
+  <script>
+    const timers = new WeakMap();
+    let lastMessage = '';
+
+    function report(button, ok) {{
+      const tip = button.nextElementSibling;
+      clearTimeout(timers.get(button));
+      button.removeAttribute('data-copied');
+      button.removeAttribute('data-failed');
+      let message = ok ? 'Copied' : 'Copy failed';
+      if (message === lastMessage) message += '\u00A0';
+      lastMessage = message;
+      tip.textContent = '';
+      void button.offsetWidth;
+      button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+      requestAnimationFrame(() => {{ tip.textContent = message; }});
+      timers.set(button, setTimeout(() => {{
+        button.removeAttribute('data-copied');
+        button.removeAttribute('data-failed');
+        tip.textContent = '';
+      }}, 2000));
+    }}
+
+    async function copy(button, target) {{
+      // Read textContent so copying still succeeds while the preview <details> is collapsed.
+      const text = (target.textContent || '').trim();
+      if (!text) return;
+      try {{
+        await navigator.clipboard.writeText(text);
+        report(button, true);
+      }} catch {{
+        report(button, false);
+      }}
+    }}
+
+    if ('CommandEvent' in window) {{
+      document.addEventListener('command', (event) => {{
+        if (event.command === '--copy') copy(event.source, event.target);
+      }}, true);
+    }} else {{
+      document.addEventListener('click', (event) => {{
+        if (event.defaultPrevented) return;
+        const button = event.target.closest('button[command="--copy"]');
+        if (!button) return;
+        const target = document.getElementById(button.getAttribute('commandfor'));
+        if (target) copy(button, target);
+      }});
+    }}
+  </script>
 </body>
 </html>
 """
