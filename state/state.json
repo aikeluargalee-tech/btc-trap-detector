@@ -2,7 +2,8 @@
   "active_severities": {
     "trap_15": "WARN"
   },
-  "last_run_utc": "2026-12-22T00:43:45.442343Z",
+  "last_run_utc": "2026-12-22T01:01:32.017772Z",
+  "pack_number": 1,
   "sources_ok": {
     "candles_1d": true,
     "candles_4h": true,
