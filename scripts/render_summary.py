@@ -5,7 +5,7 @@ import html
 import json
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -54,8 +54,32 @@ def _esc_html(text: object) -> str:
     return html.escape(str(text), quote=True)
 
 
+WORKFLOW_URL = "https://github.com/aikeluargalee-tech/btc-trap-detector/actions/workflows/trap_detector.yml"
+
+
+def _next_scheduled_run(dt_utc: datetime) -> datetime:
+    """Return next UTC run matching cron '8 */4 * * *' strictly after dt_utc."""
+    base = dt_utc.replace(minute=8, second=0, microsecond=0)
+    next_hour = ((dt_utc.hour // 4) * 4)
+    candidate = base.replace(hour=next_hour)
+    if candidate <= dt_utc:
+        candidate = candidate + timedelta(hours=4)
+    return candidate
+
+
+def _verdict_explainer(verdict: str) -> str:
+    if "VETO" in verdict:
+        return "Stand aside — a hard mechanic veto is active (macro event blackout or RED ETF outflow regime). Wait for the veto window to pass and a closed 4H bar to confirm."
+    if "HIGH" in verdict:
+        return "High-risk trap active — strong bull/bear trap, fake deleveraging, or hollow rally detected. Avoid acting on the impulse until the listed If-Then falsifier clears."
+    if "WARN" in verdict or "CAUTION" in verdict:
+        return "Elevated caution — at least one warning signal is active (e.g., chasing resistance, thin-volume move, or weak trend). Slow down and verify the If-Then falsifiers before buying or selling spot."
+    return "No automated trap flagged on closed 4H/1D bars — still check manual items (trap_05, trap_06, trap_08) before acting."
+
+
 def _extract_summary_fields(report: dict) -> dict:
     dt = datetime.fromisoformat(report["evaluated_at_utc"].replace("Z", "+00:00")).astimezone(timezone.utc)
+    next_dt = _next_scheduled_run(dt)
     spot = f"${report['spot_close_4h']:,.2f}" if report.get("spot_close_4h") is not None else "DATA UNAVAILABLE — unverified"
     verdict = report.get("verdict", "UNVERIFIED")
     etf = report.get("etf_regime", {})
@@ -80,8 +104,10 @@ def _extract_summary_fields(report: dict) -> dict:
     return {
         "pack_no": report.get("pack_number"),
         "dual_ts": fmt_dual_ts(dt),
+        "next_dual_ts": fmt_dual_ts(next_dt),
         "spot": spot,
         "verdict": verdict,
+        "verdict_help": _verdict_explainer(verdict),
         "etf_v": etf_v,
         "etf_detail": etf_detail,
         "feeds": feeds,
@@ -103,6 +129,7 @@ def build_markdown(report: dict) -> str:
         "| :--- | :--- |",
         f"| **Pack #** | **`{pack_label}`** |",
         f"| **Updated** | `{f['dual_ts']}` |",
+        f"| **Next Update** | `{f['next_dual_ts']}` ([Run workflow manually]({WORKFLOW_URL})) |",
         f"| **4H Closed Spot** | **`{f['spot']}`** |",
         f"| **ETF Gate (T+1)** | **`{f['etf_v']}`** ({_esc_md(f['etf_detail'])}) |",
         f"| **Public Feeds** | {feed_str} |",
@@ -479,6 +506,41 @@ def build_html(report: dict) -> str:
       tbody td:nth-child(4)::before {{ content: var(--label-4) ": "; font-weight: 600; color: var(--muted); }}
       tbody td:nth-child(5)::before {{ content: var(--label-5) ": "; font-weight: 600; color: var(--muted); }}
     }}
+    .verdict-legend {{
+      margin-block-start: 0.55rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }}
+    .verdict-legend summary {{
+      cursor: pointer;
+      font-weight: 600;
+      user-select: none;
+    }}
+    .verdict-legend ul {{
+      margin: 0.4rem 0 0;
+      padding-inline-start: 1.1rem;
+      line-height: 1.45;
+    }}
+    .schedule-bar {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem 1.25rem;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-block-end: 1rem;
+      padding: 0.65rem 0.9rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }}
+    .schedule-bar a {{
+      color: #2f81f7;
+      text-decoration: none;
+      font-weight: 600;
+    }}
+    .schedule-bar a:hover {{ text-decoration: underline; }}
     .empty {{ color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }}
     .muted {{ color: var(--muted); }}
     footer {{
@@ -605,11 +667,25 @@ def build_html(report: dict) -> str:
       </div>
     </header>
 
+    <section class="schedule-bar" aria-label="Update schedule">
+      <div><strong>Next scheduled update:</strong> <code>{_esc_html(f["next_dual_ts"])}</code> <span class="muted">(every 4H, ~1 min to publish)</span></div>
+      <div>Need a fresh check now? <a href="{_esc_html(WORKFLOW_URL)}" target="_blank" rel="noopener noreferrer">Run workflow manually →</a></div>
+    </section>
+
     <section class="kpi-grid" aria-label="Key status metrics">
       <div class="card">
         <div class="kpi-label">Overall Verdict</div>
         <p class="kpi-value"><span class="badge {v_cls}">{_esc_html(f["verdict"])}</span></p>
-        <div class="kpi-sub">Alerts falsify bad impulses, never predict targets.</div>
+        <div class="kpi-sub">{_esc_html(f["verdict_help"])}</div>
+        <details class="verdict-legend">
+          <summary>What do the 4 verdicts mean?</summary>
+          <ul>
+            <li><strong>STAND ASIDE / VETO ACTIVE:</strong> Hard mechanic veto (macro blackout or RED ETF outflows) — pause new buys.</li>
+            <li><strong>TRAP DETECTED (HIGH):</strong> Active bull/bear trap, fake deleveraging, or hollow bounce.</li>
+            <li><strong>CAUTION / TRAP WARNING:</strong> Warning signal active — slow down and check falsifiers.</li>
+            <li><strong>NO OBVIOUS AUTOMATED TRAP (CONDITIONAL):</strong> Clear on closed 4H/1D bars; verify manual items.</li>
+          </ul>
+        </details>
       </div>
       <div class="card">
         <div class="kpi-label">4H Closed Spot</div>

@@ -225,6 +225,41 @@
       tbody td:nth-child(4)::before { content: var(--label-4) ": "; font-weight: 600; color: var(--muted); }
       tbody td:nth-child(5)::before { content: var(--label-5) ": "; font-weight: 600; color: var(--muted); }
     }
+    .verdict-legend {
+      margin-block-start: 0.55rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .verdict-legend summary {
+      cursor: pointer;
+      font-weight: 600;
+      user-select: none;
+    }
+    .verdict-legend ul {
+      margin: 0.4rem 0 0;
+      padding-inline-start: 1.1rem;
+      line-height: 1.45;
+    }
+    .schedule-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem 1.25rem;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-block-end: 1rem;
+      padding: 0.65rem 0.9rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .schedule-bar a {
+      color: #2f81f7;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .schedule-bar a:hover { text-decoration: underline; }
     .empty { color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
     .muted { color: var(--muted); }
     footer {
@@ -351,11 +386,25 @@
       </div>
     </header>
 
+    <section class="schedule-bar" aria-label="Update schedule">
+      <div><strong>Next scheduled update:</strong> <code>2026-12-22 04:08 UTC | 2026-12-22 12:08 SGT</code> <span class="muted">(every 4H, ~1 min to publish)</span></div>
+      <div>Need a fresh check now? <a href="https://github.com/aikeluargalee-tech/btc-trap-detector/actions/workflows/trap_detector.yml" target="_blank" rel="noopener noreferrer">Run workflow manually →</a></div>
+    </section>
+
     <section class="kpi-grid" aria-label="Key status metrics">
       <div class="card">
         <div class="kpi-label">Overall Verdict</div>
         <p class="kpi-value"><span class="badge sev-warn">CAUTION / TRAP WARNING</span></p>
-        <div class="kpi-sub">Alerts falsify bad impulses, never predict targets.</div>
+        <div class="kpi-sub">Elevated caution — at least one warning signal is active (e.g., chasing resistance, thin-volume move, or weak trend). Slow down and verify the If-Then falsifiers before buying or selling spot.</div>
+        <details class="verdict-legend">
+          <summary>What do the 4 verdicts mean?</summary>
+          <ul>
+            <li><strong>STAND ASIDE / VETO ACTIVE:</strong> Hard mechanic veto (macro blackout or RED ETF outflows) — pause new buys.</li>
+            <li><strong>TRAP DETECTED (HIGH):</strong> Active bull/bear trap, fake deleveraging, or hollow bounce.</li>
+            <li><strong>CAUTION / TRAP WARNING:</strong> Warning signal active — slow down and check falsifiers.</li>
+            <li><strong>NO OBVIOUS AUTOMATED TRAP (CONDITIONAL):</strong> Clear on closed 4H/1D bars; verify manual items.</li>
+          </ul>
+        </details>
       </div>
       <div class="card">
         <div class="kpi-label">4H Closed Spot</div>

@@ -7,6 +7,7 @@
 | :--- | :--- |
 | **Pack #** | **`Pack #1`** |
 | **Updated** | `2026-12-22 01:01 UTC | 2026-12-22 09:01 SGT` |
+| **Next Update** | `2026-12-22 04:08 UTC | 2026-12-22 12:08 SGT` ([Run workflow manually](https://github.com/aikeluargalee-tech/btc-trap-detector/actions/workflows/trap_detector.yml)) |
 | **4H Closed Spot** | **`$45,047.52`** |
 | **ETF Gate (T+1)** | **`AMBER`** (Settled 2026-12-18: +12.55M USD) |
 | **Public Feeds** | ✅ Binance Vision 4H · ✅ Binance Vision 1D · ✅ OKX OI (oiCcy) · ✅ OKX 8H Funding · ✅ SoSoValue ETF |
