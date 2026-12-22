@@ -1,5 +1,5 @@
 {
-  "evaluated_at_utc": "2026-12-22T01:01:32.017772Z",
+  "evaluated_at_utc": "2026-12-22T01:24:53.544185Z",
   "verdict": "CAUTION / TRAP WARNING",
   "spot_close_4h": 45047.52,
   "etf_regime": {
@@ -134,14 +134,14 @@
       "triggered": false,
       "severity": "NONE",
       "confidence": "mechanic",
-      "evidence": "24H spot -3.00%, OKX USD OI -1.10%, native BTC-unit OI +0.07% (ratio cross-check +1.96%). No fake-deleveraging divergence flagged.",
+      "evidence": "24H spot -3.00%, OKX USD OI -0.72%, native BTC-unit OI +0.66% (ratio cross-check +2.35%). No fake-deleveraging divergence flagged.",
       "falsifier": "Native coin-unit OI drops <= -8.0% on genuine flush.",
       "metrics": {
         "spot_pct": -3.0,
-        "usd_oi_pct": -1.1,
-        "native_coin_oi_pct": 0.07,
-        "implied_coin_oi_pct": 1.96,
-        "oi_coin_now": 31238.0
+        "usd_oi_pct": -0.72,
+        "native_coin_oi_pct": 0.66,
+        "implied_coin_oi_pct": 2.35,
+        "oi_coin_now": 31424.0
       }
     },
     {
@@ -155,7 +155,7 @@
       "metrics": {
         "latest_funding_8h_pct": -0.0017,
         "annualized_approx_pct": -1.86,
-        "oi_coin_trend": "FALLING (-2.38%)",
+        "oi_coin_trend": "FALLING (-1.80%)",
         "in_deadband": false
       }
     },
@@ -165,11 +165,11 @@
       "triggered": false,
       "severity": "NONE",
       "confidence": "heuristic",
-      "evidence": "12H spot -0.25%, OKX BTC-unit OI -2.24% (no short-covering hollow bounce flagged).",
+      "evidence": "12H spot -0.25%, OKX BTC-unit OI -1.66% (no short-covering hollow bounce flagged).",
       "falsifier": "Pullback prints completed 4H higher low while settled US ETF flows stabilize/turn positive.",
       "metrics": {
         "spot_12h_pct": -0.25,
-        "coin_oi_12h_pct": -2.24,
+        "coin_oi_12h_pct": -1.66,
         "etf_regime": "AMBER"
       }
     },
@@ -284,5 +284,5 @@
       }
     }
   ],
-  "pack_number": 1
+  "pack_number": 2
 }
