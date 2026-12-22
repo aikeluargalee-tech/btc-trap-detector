@@ -1,21 +1,23 @@
 {
-  "evaluated_at_utc": "2026-12-22T00:32:52.622883Z",
+  "evaluated_at_utc": "2026-12-22T00:37:49.368046Z",
   "verdict": "CAUTION / TRAP WARNING",
   "spot_close_4h": 45047.52,
   "etf_regime": {
-    "verdict": "UNVERIFIED",
-    "pending_t1": true,
-    "streak_days": 0,
-    "latest_settled_date": null,
-    "latest_settled_flow_usd": null,
-    "note": "DATA UNAVAILABLE \u2014 unverified (HTTPError: HTTP Error 401: Unauthorized)"
+    "verdict": "AMBER",
+    "pending_t1": false,
+    "newest_row_date": "2026-12-18",
+    "latest_settled_date": "2026-12-18",
+    "latest_settled_flow_usd": 12551830.03,
+    "outflow_streak_days": 0,
+    "inflow_streak_days": 1,
+    "note": "Settled"
   },
   "sources_ok": {
     "candles_4h": true,
     "candles_1d": true,
     "okx_oi_4h": true,
     "okx_funding": true,
-    "sosovalue_etf": false
+    "sosovalue_etf": true
   },
   "triggered_ids": [
     "trap_07",
@@ -132,14 +134,14 @@
       "triggered": false,
       "severity": "NONE",
       "confidence": "mechanic",
-      "evidence": "24H spot -3.00%, OKX USD OI -0.93%, native BTC-unit OI +0.20% (ratio cross-check +2.14%). No fake-deleveraging divergence flagged.",
+      "evidence": "24H spot -3.00%, OKX USD OI -1.08%, native BTC-unit OI +0.17% (ratio cross-check +1.99%). No fake-deleveraging divergence flagged.",
       "falsifier": "Native coin-unit OI drops <= -8.0% on genuine flush.",
       "metrics": {
         "spot_pct": -3.0,
-        "usd_oi_pct": -0.93,
-        "native_coin_oi_pct": 0.2,
-        "implied_coin_oi_pct": 2.14,
-        "oi_coin_now": 31278.2
+        "usd_oi_pct": -1.08,
+        "native_coin_oi_pct": 0.17,
+        "implied_coin_oi_pct": 1.99,
+        "oi_coin_now": 31268.7
       }
     },
     {
@@ -153,7 +155,7 @@
       "metrics": {
         "latest_funding_8h_pct": -0.0017,
         "annualized_approx_pct": -1.86,
-        "oi_coin_trend": "FALLING (-2.25%)",
+        "oi_coin_trend": "FALLING (-2.28%)",
         "in_deadband": false
       }
     },
@@ -163,29 +165,31 @@
       "triggered": false,
       "severity": "NONE",
       "confidence": "heuristic",
-      "evidence": "12H spot -0.25%, OKX BTC-unit OI -2.11% (no short-covering hollow bounce flagged).",
+      "evidence": "12H spot -0.25%, OKX BTC-unit OI -2.14% (no short-covering hollow bounce flagged).",
       "falsifier": "Pullback prints completed 4H higher low while settled US ETF flows stabilize/turn positive.",
       "metrics": {
         "spot_12h_pct": -0.25,
-        "coin_oi_12h_pct": -2.11,
-        "etf_regime": "UNVERIFIED"
+        "coin_oi_12h_pct": -2.14,
+        "etf_regime": "AMBER"
       }
     },
     {
       "id": "trap_12",
-      "status": "UNVERIFIED",
+      "status": "CLEAR",
       "triggered": false,
-      "severity": "INFO",
+      "severity": "NONE",
       "confidence": "mechanic",
-      "evidence": "DATA UNAVAILABLE \u2014 unverified (HTTPError: HTTP Error 401: Unauthorized) \u2014 never assume $0 flow.",
-      "falsifier": "Supply free SOSO_API_KEY and verify settled T+1 rows.",
+      "evidence": "Settled US Spot BTC ETF regime=AMBER (latest settled 2026-12-18: $12,551,830; outflow_streak=0d). No unsettled T+1 blank detected.",
+      "falsifier": "2-3 consecutive settled T+1 sessions slow, flatten, or flip positive.",
       "metrics": {
-        "verdict": "UNVERIFIED",
-        "pending_t1": true,
-        "streak_days": 0,
-        "latest_settled_date": null,
-        "latest_settled_flow_usd": null,
-        "note": "DATA UNAVAILABLE \u2014 unverified (HTTPError: HTTP Error 401: Unauthorized)"
+        "verdict": "AMBER",
+        "pending_t1": false,
+        "newest_row_date": "2026-12-18",
+        "latest_settled_date": "2026-12-18",
+        "latest_settled_flow_usd": 12551830.03,
+        "outflow_streak_days": 0,
+        "inflow_streak_days": 1,
+        "note": "Settled"
       }
     },
     {
@@ -227,14 +231,14 @@
       "triggered": true,
       "severity": "WARN",
       "confidence": "heuristic",
-      "evidence": "Spot 45,048 is -48.39% off 90D high 87,279; 200-DMA=68,774; ETF regime=UNVERIFIED. Avoid anchoring to old peaks as 'cheap' while trend/flows remain weak.",
+      "evidence": "Spot 45,048 is -48.39% off 90D high 87,279; 200-DMA=68,774; ETF regime=AMBER. Avoid anchoring to old peaks as 'cheap' while trend/flows remain weak.",
       "falsifier": "Settled ETF outflows halt (AMBER/GREEN) AND completed 4H reclaim / higher low holds.",
       "metrics": {
         "spot": 45047.52,
         "high_90d": 87278.54,
         "drawdown_90d_pct": -48.39,
         "sma200": 68773.51,
-        "etf_regime": "UNVERIFIED"
+        "etf_regime": "AMBER"
       }
     },
     {

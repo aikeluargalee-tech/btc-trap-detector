@@ -2,13 +2,13 @@
   "active_severities": {
     "trap_15": "WARN"
   },
-  "last_run_utc": "2026-12-22T00:32:52.622883Z",
+  "last_run_utc": "2026-12-22T00:37:49.368046Z",
   "sources_ok": {
     "candles_1d": true,
     "candles_4h": true,
     "okx_funding": true,
     "okx_oi_4h": true,
-    "sosovalue_etf": false
+    "sosovalue_etf": true
   },
   "verdict": "CAUTION / TRAP WARNING"
 }
