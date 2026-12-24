@@ -2,9 +2,9 @@
   "active_severities": {
     "trap_15": "WARN"
   },
-  "last_run_utc": "2026-12-23T18:57:17.816708Z",
+  "last_run_utc": "2026-12-24T00:13:40.500162Z",
   "macro_regime_posture": "BEAR_CAUTION",
-  "pack_number": 9,
+  "pack_number": 10,
   "sources_ok": {
     "candles_1d": true,
     "candles_4h": true,
