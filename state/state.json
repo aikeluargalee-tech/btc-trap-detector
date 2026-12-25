@@ -4,9 +4,9 @@
     "trap_15": "WARN",
     "trap_16": "WARN"
   },
-  "last_run_utc": "2026-12-24T18:40:45.320563Z",
+  "last_run_utc": "2026-12-25T00:07:48.218116Z",
   "macro_regime_posture": "BEAR_CAUTION",
-  "pack_number": 12,
+  "pack_number": 13,
   "sources_ok": {
     "candles_1d": true,
     "candles_4h": true,
