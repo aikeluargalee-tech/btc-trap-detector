@@ -1,5 +1,5 @@
 {
-  "evaluated_at_utc": "2026-12-26T14:52:29.194987Z",
+  "evaluated_at_utc": "2026-12-26T20:05:38.262533Z",
   "verdict": {
     "tactical_4h_verdict": "CLEAR",
     "macro_regime_posture": "BEAR_CAUTION"
@@ -34,7 +34,7 @@
       }
     ]
   },
-  "spot_close_4h": 49282.84,
+  "spot_close_4h": 49504.36,
   "etf_regime": {
     "verdict": "GREEN",
     "pending_t1": false,
@@ -64,17 +64,17 @@
       "triggered": false,
       "severity": "NONE",
       "confidence": "heuristic",
-      "evidence": "Closed 4H bar (49282.84) sits 2.89% below 60-bar 4H ceiling 50704.68 vs. 13.75% downside to 60-bar floor 42507.00 (room/risk=0.21).",
+      "evidence": "Closed 4H bar (49504.36) sits 2.42% below 60-bar 4H ceiling 50704.68 vs. 14.13% downside to 60-bar floor 42507.00 (room/risk=0.17).",
       "falsifier": "Completed 4H body close above 60-bar ceiling (50704.68) plus defended retest.",
       "metrics": {
-        "close": 49282.84,
+        "close": 49504.36,
         "res_4h": 50704.68,
         "res_4h_lookback_bars": 60,
         "sup_4h": 42507.0,
         "sup_4h_lookback_bars": 60,
-        "dist_up_pct": 2.89,
-        "dist_dn_pct": 13.75,
-        "room_to_risk": 0.21
+        "dist_up_pct": 2.42,
+        "dist_dn_pct": 14.13,
+        "room_to_risk": 0.17
       }
     },
     {
@@ -83,11 +83,11 @@
       "triggered": false,
       "severity": "NONE",
       "confidence": "heuristic",
-      "evidence": "Latest completed 4H bar (49282.84) did not reject a key 42-bar shelf.",
+      "evidence": "Latest completed 4H bar (49504.36) did not reject a key 42-bar shelf.",
       "falsifier": "Subsequent 4H body close holding cleanly beyond the level (wick <= 35%).",
       "metrics": {
-        "upper_wick_ratio": 0.237,
-        "lower_wick_ratio": 0.695,
+        "upper_wick_ratio": 0.5,
+        "lower_wick_ratio": 0.228,
         "shelf_lookback_bars": 42
       }
     },
@@ -103,7 +103,7 @@
         "ceiling": 50704.68,
         "ceiling_lookback_bars": 42,
         "range_offset_bars": 4,
-        "last_close": 49282.84
+        "last_close": 49504.36
       }
     },
     {
@@ -118,7 +118,7 @@
         "floor": 44468.0,
         "floor_lookback_bars": 42,
         "range_offset_bars": 4,
-        "last_close": 49282.84,
+        "last_close": 49504.36,
         "vol_spike": false
       }
     },
@@ -155,8 +155,8 @@
           46833.9,
           46889.68
         ],
-        "nearest_round": 49000,
-        "dist_round_pct": 0.57
+        "nearest_round": 50000,
+        "dist_round_pct": 1.0
       }
     },
     {
@@ -175,14 +175,14 @@
       "triggered": false,
       "severity": "NONE",
       "confidence": "mechanic",
-      "evidence": "24H spot -2.11%, OKX USD OI -0.30%, native BTC-unit OI -0.19% (ratio cross-check +1.85%). No fake-deleveraging divergence flagged.",
+      "evidence": "24H spot +0.09%, OKX USD OI +0.21%, native BTC-unit OI +1.05% (ratio cross-check +0.12%). No fake-deleveraging divergence flagged.",
       "falsifier": "Native coin-unit OI drops <= -8.0% on genuine flush.",
       "metrics": {
-        "spot_pct": -2.11,
-        "usd_oi_pct": -0.3,
-        "native_coin_oi_pct": -0.19,
-        "implied_coin_oi_pct": 1.85,
-        "oi_coin_now": 35002.9
+        "spot_pct": 0.09,
+        "usd_oi_pct": 0.21,
+        "native_coin_oi_pct": 1.05,
+        "implied_coin_oi_pct": 0.12,
+        "oi_coin_now": 34891.0
       }
     },
     {
@@ -191,12 +191,12 @@
       "triggered": false,
       "severity": "NONE",
       "confidence": "mechanic",
-      "evidence": "Latest funding -0.0011%/8h outside deadband but below persistent tail extremes (2 settlements).",
+      "evidence": "Latest funding +0.0013%/8h outside deadband but below persistent tail extremes (2 settlements).",
       "falsifier": "Funding returns inside deadband OR coin-unit OI contracts (positions leaving).",
       "metrics": {
-        "latest_funding_8h_pct": -0.0011,
-        "annualized_approx_pct": -1.2,
-        "oi_coin_trend": "RISING (+1.37%)",
+        "latest_funding_8h_pct": 0.0013,
+        "annualized_approx_pct": 1.41,
+        "oi_coin_trend": "FLAT (+0.72%)",
         "in_deadband": false
       }
     },
@@ -206,11 +206,11 @@
       "triggered": false,
       "severity": "NONE",
       "confidence": "heuristic",
-      "evidence": "12H spot -1.25%, OKX BTC-unit OI +1.90% (no short-covering hollow bounce flagged).",
+      "evidence": "12H spot +0.56%, OKX BTC-unit OI +0.04% (no short-covering hollow bounce flagged).",
       "falsifier": "Pullback prints completed 4H higher low while settled US ETF flows stabilize/turn positive.",
       "metrics": {
-        "spot_12h_pct": -1.25,
-        "coin_oi_12h_pct": 1.9,
+        "spot_12h_pct": 0.56,
+        "coin_oi_12h_pct": 0.04,
         "etf_regime": "GREEN"
       }
     },
@@ -241,7 +241,7 @@
       "triggered": false,
       "severity": "INFO",
       "confidence": "mechanic",
-      "evidence": "THIN LIQUIDITY WINDOW (weekend offline window); latest 4H move 0.11%, vol/24bar-med=0.59x.",
+      "evidence": "THIN LIQUIDITY WINDOW (weekend offline window); latest 4H move 0.25%, vol/24bar-med=0.53x.",
       "falsifier": "Move survives Monday London (08:00 UTC) + NY open (09:30 ET) on expanding volume.",
       "metrics": {
         "weekend": true,
@@ -251,8 +251,8 @@
           "is_early_close": false,
           "label": null
         },
-        "move_pct": 0.11,
-        "vol_ratio": 0.59
+        "move_pct": 0.25,
+        "vol_ratio": 0.53
       }
     },
     {
@@ -293,18 +293,18 @@
       "triggered": false,
       "severity": "NONE",
       "confidence": "heuristic",
-      "evidence": "4H EMA9(49,257)>EMA21(48,569), RSI=58.0, MACD_hist=-32.7; price sits at 77.2% of 42-bar range [44,468\u201350,705].",
+      "evidence": "4H EMA9(49,326)>EMA21(48,721), RSI=59.4, MACD_hist=-66.1; price sits at 80.8% of 42-bar range [44,468\u201350,705].",
       "falsifier": "Pullback below 70.0% of 42-bar range or clean close above 50,704.68 resetting room.",
       "metrics": {
-        "ema9": 49257.46,
-        "ema21": 48569.47,
+        "ema9": 49326.37,
+        "ema21": 48721.41,
         "ema_operator": ">",
-        "spent_range_pct": 77.2,
+        "spent_range_pct": 80.8,
         "range_lookback_bars": 42,
         "range_high": 50704.68,
         "range_low": 44468.0,
-        "rsi14": 58.0,
-        "macd_hist": -32.68,
+        "rsi14": 59.4,
+        "macd_hist": -66.06,
         "all_green": false
       }
     },
@@ -314,12 +314,12 @@
       "triggered": false,
       "severity": "NONE",
       "confidence": "heuristic",
-      "evidence": "4H ATR(14)=969.4 vs 60-bar median 1,020.0 (0.95x). Volatility within historical baseline.",
+      "evidence": "4H ATR(14)=892.7 vs 60-bar median 1,008.9 (0.88x). Volatility within historical baseline.",
       "falsifier": "ATR compresses back below 1.4x baseline inside defined range.",
       "metrics": {
-        "atr": 969.4,
-        "median_atr": 1020.0,
-        "atr_ratio": 0.95
+        "atr": 892.7,
+        "median_atr": 1008.9,
+        "atr_ratio": 0.88
       }
     },
     {
@@ -328,13 +328,13 @@
       "triggered": false,
       "severity": "NONE",
       "confidence": "heuristic",
-      "evidence": "Bonus exit-risk check: spot -27.1% vs 200-DMA (68,503), latest 8H funding -0.0011%.",
+      "evidence": "Bonus exit-risk check: spot -27.1% vs 200-DMA (68,503), latest 8H funding +0.0013%.",
       "falsifier": "Funding cools back into deadband or 4H/1D consolidates healthily.",
       "metrics": {
         "ext_above_200dma_pct": -27.15,
-        "latest_funding_8h_pct": -0.0011
+        "latest_funding_8h_pct": 0.0013
       }
     }
   ],
-  "pack_number": 18
+  "pack_number": 19
 }
