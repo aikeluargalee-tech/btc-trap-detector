@@ -1,13 +1,13 @@
 # BTC Trap Detector (Standalone 1.0x Spot Edition — v1.1)
 
 <!-- LIVE_STATUS_START -->
-## 🟡 Live Status (Pack #19) — `4H=CLEAR | Macro=BEAR_CAUTION`
+## 🟡 Live Status (Pack #20) — `4H=CLEAR | Macro=BEAR_CAUTION`
 
 | Metric | Value |
 | :--- | :--- |
-| **Pack #** | **`Pack #19`** |
-| **Updated** | `2026-12-26 20:05 UTC | 2026-12-27 04:05 SGT` |
-| **Next Update** | `2026-12-26 20:08 UTC | 2026-12-27 04:08 SGT` ([Run workflow manually](https://github.com/aikeluargalee-tech/btc-trap-detector/actions/workflows/trap_detector.yml)) |
+| **Pack #** | **`Pack #20`** |
+| **Updated** | `2026-12-26 23:38 UTC | 2026-12-27 07:38 SGT` |
+| **Next Update** | `2026-12-27 00:08 UTC | 2026-12-27 08:08 SGT` ([Run workflow manually](https://github.com/aikeluargalee-tech/btc-trap-detector/actions/workflows/trap_detector.yml)) |
 | **Tactical 4H Verdict** | **`CLEAR`** |
 | **Macro Regime Posture** | **`BEAR_CAUTION`** |
 | **4H Closed Spot** | **`$49,504.36`** |
@@ -42,9 +42,9 @@
 | `trap_06` | `MANUAL_ONLY` | — | `heuristic` | DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); discount 7D/30D/90D bands >=6% away. |
 | `trap_07` | `CLEAR` | — | `heuristic` | Crowd stop-pocket awareness (no stop-loss prescribed): equal lows cluster near 46834-46890 |
 | `trap_08` | `MANUAL_ONLY` | — | `mechanic` | DATA UNAVAILABLE — live L2 order-book spoofing outside 4H closed-candle scope. |
-| `trap_09` | `CLEAR` | — | `mechanic` | 24H spot +0.09%, OKX USD OI +0.21%, native BTC-unit OI +1.05% (ratio cross-check +0.12%). No fake-deleveraging divergence flagged. |
+| `trap_09` | `CLEAR` | — | `mechanic` | 24H spot +0.09%, OKX USD OI -1.60%, native BTC-unit OI -0.48% (ratio cross-check -1.68%). No fake-deleveraging divergence flagged. |
 | `trap_10` | `CLEAR` | — | `mechanic` | Latest funding +0.0013%/8h outside deadband but below persistent tail extremes (2 settlements). |
-| `trap_11` | `CLEAR` | — | `heuristic` | 12H spot +0.56%, OKX BTC-unit OI +0.04% (no short-covering hollow bounce flagged). |
+| `trap_11` | `CLEAR` | — | `heuristic` | 12H spot +0.56%, OKX BTC-unit OI -1.47% (no short-covering hollow bounce flagged). |
 | `trap_12` | `CLEAR` | — | `mechanic` | Settled US Spot BTC ETF regime=GREEN (latest settled 2026-12-24: $281,710,396; outflow_streak=0d). Up to date vs expected NYSE session 2026-12-24; no unsettled T+1 lag detected. |
 | `trap_13` | `CLEAR` | ℹ️ INFO | `mechanic` | THIN LIQUIDITY WINDOW (weekend offline window); latest 4H move 0.25%, vol/24bar-med=0.53x. |
 | `trap_14` | `CLEAR` | — | `mechanic` | No scheduled FOMC/CPI/PCE/NFP/Deribit-expiry blackout active right now. |
