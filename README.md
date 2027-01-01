@@ -1,17 +1,17 @@
 # BTC Trap Detector (Standalone 1.0x Spot Edition — v1.1)
 
 <!-- LIVE_STATUS_START -->
-## 🔴 Live Status (Pack #33) — `4H=HIGH | Macro=BEAR_CAUTION`
+## 🟡 Live Status (Pack #34) — `4H=CLEAR | Macro=BEAR_CAUTION`
 
 | Metric | Value |
 | :--- | :--- |
-| **Pack #** | **`Pack #33`** |
-| **Updated** | `2026-12-31 16:19 UTC | 2027-01-01 00:19 SGT` |
-| **Next Update** | `2026-12-31 20:08 UTC | 2027-01-01 04:08 SGT` ([Run workflow manually](https://github.com/aikeluargalee-tech/btc-trap-detector/actions/workflows/trap_detector.yml)) |
-| **Tactical 4H Verdict** | **`HIGH`** |
+| **Pack #** | **`Pack #34`** |
+| **Updated** | `2027-01-01 01:21 UTC | 2027-01-01 09:21 SGT` |
+| **Next Update** | `2027-01-01 04:08 UTC | 2027-01-01 12:08 SGT` ([Run workflow manually](https://github.com/aikeluargalee-tech/btc-trap-detector/actions/workflows/trap_detector.yml)) |
+| **Tactical 4H Verdict** | **`CLEAR`** |
 | **Macro Regime Posture** | **`BEAR_CAUTION`** |
-| **4H Closed Spot** | **`$49,647.44`** |
-| **ETF Gate (T+1)** | **`AMBER`** (Settled 2026-12-30: +53.15M USD (up to date vs NYSE 2026-12-30)) |
+| **4H Closed Spot** | **`$49,382.95`** |
+| **ETF Gate (T+1)** | **`AMBER`** (Settled 2026-12-30: +53.15M USD · T+1 Pending — unverified (expected NYSE 2026-12-31, lag=1 trading day)) |
 | **Public Feeds** | ✅ Binance Vision 4H · ✅ Binance Vision 1D · ✅ OKX OI (oiCcy) · ✅ OKX 8H Funding · ✅ SoSoValue ETF |
 | **Posture** | 1.0x spot only — alerts falsify bad impulses, never predict targets |
 
@@ -19,15 +19,13 @@
 
 | Severity | ID | Type | Evidence | If-Then Falsifier |
 | :--- | :--- | :--- | :--- | :--- |
-| 🔴 HIGH | `trap_03` | `heuristic` | Bull trap / SFP: prior 4H close broke above 42-bar ceiling (excl. last 4 bars) 50704.68, then latest 4H closed back inside at 49647.44. | Completed 4H close firmly back above 42-bar ceiling (50704.68) followed by defended polarity retest. |
-| 🟡 WARN | `trap_15` | `heuristic` | Spot 50,000 is -42.67% off 90D high 87,220; 200-DMA=68,157; ETF regime=AMBER. Avoid anchoring to old peaks as 'cheap' while trend/flows remain weak. | settled ETF regime upgrades to GREEN (currently AMBER) AND completed 4H close > 50,704.68 (42-bar ceiling). |
+| 🟡 WARN | `trap_15` | `heuristic` | Spot 49,383 is -43.24% off 90D high 86,999; 200-DMA=68,075; ETF regime=AMBER. Avoid anchoring to old peaks as 'cheap' while trend/flows remain weak. | settled ETF regime upgrades to GREEN (currently AMBER) AND completed 4H close > 51,691.63 (42-bar ceiling). |
 
 ### Upgrade / Clear Conditions (Deterministic)
 
-- [Tactical 4H] `trap_03`: ⏳ UNMET — `closed_4h_close > ceiling`
 - [Macro Regime] `trap_15` · `etf_outflows_halted`: ✅ MET — required `outflow_streak_days == 0` (current=0)
 - [Macro Regime] `trap_15` · `etf_regime_upgrade`: ⏳ UNMET — required `GREEN` (current=AMBER)
-- [Macro Regime] `trap_15` · `closed_4h_reclaim`: ⏳ UNMET — required `close > level` (level=50,704.68, 42-bar)
+- [Macro Regime] `trap_15` · `closed_4h_reclaim`: ⏳ UNMET — required `close > level` (level=51,691.63, 42-bar)
 
 **Manual / Unverified:** `trap_05`, `trap_06`, `trap_08`
 
@@ -36,24 +34,24 @@
 
 | ID | Status | Severity | Type | Evidence |
 | :--- | :--- | :--- | :--- | :--- |
-| `trap_01` | `CLEAR` | — | `heuristic` | Closed 4H bar (49647.44) sits 4.12% below 60-bar 4H ceiling 51691.63 vs. 10.43% downside to 60-bar floor 44468.00 (room/risk=0.39). |
-| `trap_02` | `CLEAR` | — | `heuristic` | Latest completed 4H bar (49647.44) did not reject a key 42-bar shelf. |
-| `trap_03` | `TRIGGERED` | 🔴 HIGH | `heuristic` | Bull trap / SFP: prior 4H close broke above 42-bar ceiling (excl. last 4 bars) 50704.68, then latest 4H closed back inside at 49647.44. |
-| `trap_04` | `CLEAR` | — | `heuristic` | No active sweep-and-reclaim spring around 42-bar floor (excl. last 4 bars) 46889.68. |
+| `trap_01` | `CLEAR` | — | `heuristic` | Closed 4H bar (49382.95) sits 4.68% below 60-bar 4H ceiling 51691.63 vs. 9.95% downside to 60-bar floor 44468.00 (room/risk=0.47). |
+| `trap_02` | `CLEAR` | — | `heuristic` | Latest completed 4H bar (49382.95) did not reject a key 42-bar shelf. |
+| `trap_03` | `CLEAR` | — | `heuristic` | No failed 4H breakout re-entry around 42-bar ceiling (excl. last 4 bars) 51691.63. |
+| `trap_04` | `CLEAR` | — | `heuristic` | No active sweep-and-reclaim spring around 42-bar floor (excl. last 4 bars) 47676.34. |
 | `trap_05` | `MANUAL_ONLY` | — | `heuristic` | DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); inspect 24h/48h/3D map manually. |
 | `trap_06` | `MANUAL_ONLY` | — | `heuristic` | DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); discount 7D/30D/90D bands >=6% away. |
 | `trap_07` | `CLEAR` | — | `heuristic` | Crowd stop-pocket awareness (no stop-loss prescribed): equal lows cluster near 47703-47736 |
 | `trap_08` | `MANUAL_ONLY` | — | `mechanic` | DATA UNAVAILABLE — live L2 order-book spoofing outside 4H closed-candle scope. |
-| `trap_09` | `CLEAR` | — | `mechanic` | 24H spot +1.55%, OKX USD OI +7.50%, native BTC-unit OI +5.21% (ratio cross-check +5.86%). No fake-deleveraging divergence flagged. |
-| `trap_10` | `CLEAR` | — | `mechanic` | Latest funding +0.0100%/8h sits in typical clamp deadband (neutral — ignore 'overheated' noise). OKX venue only. |
-| `trap_11` | `CLEAR` | — | `heuristic` | 12H spot -2.90%, OKX BTC-unit OI -2.67% (no short-covering hollow bounce flagged). |
-| `trap_12` | `CLEAR` | — | `mechanic` | Settled US Spot BTC ETF regime=AMBER (latest settled 2026-12-30: $53,145,058; outflow_streak=0d). Up to date vs expected NYSE session 2026-12-30; no unsettled T+1 lag detected. |
-| `trap_13` | `CLEAR` | — | `mechanic` | Active weekday session (REGULAR_WEEKDAY); latest 4H move 2.78%. |
+| `trap_09` | `CLEAR` | — | `mechanic` | 24H spot -1.23%, OKX USD OI -4.90%, native BTC-unit OI -0.97% (ratio cross-check -3.71%). No fake-deleveraging divergence flagged. |
+| `trap_10` | `CLEAR` | — | `mechanic` | Latest funding +0.0042%/8h sits in typical clamp deadband (neutral — ignore 'overheated' noise). OKX venue only. |
+| `trap_11` | `CLEAR` | — | `heuristic` | 12H spot -3.30%, OKX BTC-unit OI -2.93% (no short-covering hollow bounce flagged). |
+| `trap_12` | `CLEAR` | ℹ️ INFO | `mechanic` | Settled US Spot BTC ETF regime=AMBER (latest settled 2026-12-30: $53,145,058; outflow_streak=0d). T+1 Pending — unverified: expected NYSE session 2026-12-31 not yet settled (lag=1 trading day; never assume $0 flow). |
+| `trap_13` | `CLEAR` | — | `mechanic` | Active weekday session (REGULAR_WEEKDAY); latest 4H move 0.08%. |
 | `trap_14` | `CLEAR` | — | `mechanic` | No scheduled FOMC/CPI/PCE/NFP/Deribit-expiry blackout active right now. |
-| `trap_15` | `TRIGGERED` | 🟡 WARN | `heuristic` | Spot 50,000 is -42.67% off 90D high 87,220; 200-DMA=68,157; ETF regime=AMBER. Avoid anchoring to old peaks as 'cheap' while trend/flows remain weak. |
-| `trap_16` | `CLEAR` | — | `heuristic` | 4H EMA9(49,886)>EMA21(49,357), RSI=53.3, MACD_hist=+219.3; price sits at 49.1% of 42-bar range [47,676–51,692]. |
-| `b1_regime` | `CLEAR` | — | `heuristic` | 4H ATR(14)=905.1 vs 60-bar median 891.2 (1.02x). Volatility within historical baseline. |
-| `x1_euphoria_exit` | `CLEAR` | — | `heuristic` | Bonus exit-risk check: spot -26.6% vs 200-DMA (68,157), latest 8H funding +0.0100%. |
+| `trap_15` | `TRIGGERED` | 🟡 WARN | `heuristic` | Spot 49,383 is -43.24% off 90D high 86,999; 200-DMA=68,075; ETF regime=AMBER. Avoid anchoring to old peaks as 'cheap' while trend/flows remain weak. |
+| `trap_16` | `CLEAR` | — | `heuristic` | 4H EMA9(49,698)>EMA21(49,358), RSI=51.3, MACD_hist=+61.9; price sits at 42.5% of 42-bar range [47,676–51,692]. |
+| `b1_regime` | `CLEAR` | — | `heuristic` | 4H ATR(14)=881.0 vs 60-bar median 891.2 (0.99x). Volatility within historical baseline. |
+| `x1_euphoria_exit` | `CLEAR` | — | `heuristic` | Bonus exit-risk check: spot -27.5% vs 200-DMA (68,075), latest 8H funding +0.0042%. |
 
 </details>
 <!-- LIVE_STATUS_END -->
