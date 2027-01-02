@@ -1,10 +1,11 @@
 {
   "active_severities": {
+    "trap_09": "HIGH",
     "trap_15": "WARN"
   },
-  "last_run_utc": "2027-01-01T22:12:32.683923Z",
+  "last_run_utc": "2027-01-02T05:56:57.577360Z",
   "macro_regime_posture": "BEAR_CAUTION",
-  "pack_number": 36,
+  "pack_number": 37,
   "sources_ok": {
     "candles_1d": true,
     "candles_4h": true,
@@ -12,9 +13,9 @@
     "okx_oi_4h": true,
     "sosovalue_etf": true
   },
-  "tactical_4h_verdict": "CLEAR",
+  "tactical_4h_verdict": "HIGH",
   "verdict": {
     "macro_regime_posture": "BEAR_CAUTION",
-    "tactical_4h_verdict": "CLEAR"
+    "tactical_4h_verdict": "HIGH"
   }
 }
