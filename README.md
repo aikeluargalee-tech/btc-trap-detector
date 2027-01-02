@@ -1,16 +1,16 @@
 # BTC Trap Detector (Standalone 1.0x Spot Edition — v1.1)
 
 <!-- LIVE_STATUS_START -->
-## 🟡 Live Status (Pack #38) — `4H=CLEAR | Macro=BEAR_CAUTION`
+## 🟡 Live Status (Pack #39) — `4H=CLEAR | Macro=BEAR_CAUTION`
 
 | Metric | Value |
 | :--- | :--- |
-| **Pack #** | **`Pack #38`** |
-| **Updated** | `2027-01-02 08:05 UTC | 2027-01-02 16:05 SGT` |
-| **Next Update** | `2027-01-02 08:08 UTC | 2027-01-02 16:08 SGT` ([Run workflow manually](https://github.com/aikeluargalee-tech/btc-trap-detector/actions/workflows/trap_detector.yml)) |
+| **Pack #** | **`Pack #39`** |
+| **Updated** | `2027-01-02 12:05 UTC | 2027-01-02 20:05 SGT` |
+| **Next Update** | `2027-01-02 12:08 UTC | 2027-01-02 20:08 SGT` ([Run workflow manually](https://github.com/aikeluargalee-tech/btc-trap-detector/actions/workflows/trap_detector.yml)) |
 | **Tactical 4H Verdict** | **`CLEAR`** |
 | **Macro Regime Posture** | **`BEAR_CAUTION`** |
-| **4H Closed Spot** | **`$46,784.56`** |
+| **4H Closed Spot** | **`$47,173.46`** |
 | **ETF Gate (T+1)** | **`AMBER`** (Settled 2026-12-31: -32.34M USD (up to date vs NYSE 2026-12-31)) |
 | **Public Feeds** | ✅ Binance Vision 4H · ✅ Binance Vision 1D · ✅ OKX OI (oiCcy) · ✅ OKX 8H Funding · ✅ SoSoValue ETF |
 | **Posture** | 1.0x spot only — alerts falsify bad impulses, never predict targets |
@@ -34,23 +34,23 @@
 
 | ID | Status | Severity | Type | Evidence |
 | :--- | :--- | :--- | :--- | :--- |
-| `trap_01` | `CLEAR` | — | `heuristic` | Closed 4H bar (46784.56) sits 10.49% below 60-bar 4H ceiling 51691.63 vs. 1.39% downside to 60-bar floor 46132.61 (room/risk=7.53). |
-| `trap_02` | `CLEAR` | — | `heuristic` | Latest completed 4H bar (46784.56) did not reject a key 42-bar shelf. |
+| `trap_01` | `CLEAR` | — | `heuristic` | Closed 4H bar (47173.46) sits 9.58% below 60-bar 4H ceiling 51691.63 vs. 2.21% downside to 60-bar floor 46132.61 (room/risk=4.34). |
+| `trap_02` | `CLEAR` | — | `heuristic` | Latest completed 4H bar (47173.46) did not reject a key 42-bar shelf. |
 | `trap_03` | `CLEAR` | — | `heuristic` | No failed 4H breakout re-entry around 42-bar ceiling (excl. last 4 bars) 51691.63. |
 | `trap_04` | `CLEAR` | — | `heuristic` | No active sweep-and-reclaim spring around 42-bar floor (excl. last 4 bars) 47676.34. |
 | `trap_05` | `MANUAL_ONLY` | — | `heuristic` | DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); inspect 24h/48h/3D map manually. |
 | `trap_06` | `MANUAL_ONLY` | — | `heuristic` | DATA UNAVAILABLE — CoinGlass liquidation heatmaps require Professional API tier ($699/mo); discount 7D/30D/90D bands >=6% away. |
 | `trap_07` | `CLEAR` | — | `heuristic` | No obvious equal-low or round-number crowd pocket immediately underneath price. |
 | `trap_08` | `MANUAL_ONLY` | — | `mechanic` | DATA UNAVAILABLE — live L2 order-book spoofing outside 4H closed-candle scope. |
-| `trap_09` | `CLEAR` | — | `mechanic` | 24H spot -5.34%, OKX USD OI -8.39%, native BTC-unit OI -3.34% (ratio cross-check -3.22%). No fake-deleveraging divergence flagged. |
+| `trap_09` | `CLEAR` | — | `mechanic` | 24H spot -4.64%, OKX USD OI -6.40%, native BTC-unit OI -2.48% (ratio cross-check -1.84%). No fake-deleveraging divergence flagged. |
 | `trap_10` | `CLEAR` | — | `mechanic` | Latest funding +0.0054%/8h sits in typical clamp deadband (neutral — ignore 'overheated' noise). OKX venue only. |
-| `trap_11` | `CLEAR` | — | `heuristic` | 12H spot -4.70%, OKX BTC-unit OI +1.25% (no short-covering hollow bounce flagged). |
+| `trap_11` | `CLEAR` | — | `heuristic` | 12H spot -0.44%, OKX BTC-unit OI +2.28% (no short-covering hollow bounce flagged). |
 | `trap_12` | `CLEAR` | — | `mechanic` | Settled US Spot BTC ETF regime=AMBER (latest settled 2026-12-31: $-32,336,873; outflow_streak=1d). Up to date vs expected NYSE session 2026-12-31; no unsettled T+1 lag detected. |
-| `trap_13` | `CLEAR` | ℹ️ INFO | `mechanic` | THIN LIQUIDITY WINDOW (weekend offline window); latest 4H move 1.07%, vol/24bar-med=1.01x. |
+| `trap_13` | `CLEAR` | ℹ️ INFO | `mechanic` | THIN LIQUIDITY WINDOW (weekend offline window); latest 4H move 0.83%, vol/24bar-med=0.64x. |
 | `trap_14` | `CLEAR` | — | `mechanic` | No scheduled FOMC/CPI/PCE/NFP/Deribit-expiry blackout active right now. |
 | `trap_15` | `TRIGGERED` | 🟡 WARN | `heuristic` | Spot 47,381 is -45.54% off 90D high 86,999; 200-DMA=67,980; ETF regime=AMBER. Avoid anchoring to old peaks as 'cheap' while trend/flows remain weak. |
-| `trap_16` | `CLEAR` | — | `heuristic` | 4H EMA9(48,273)<EMA21(48,774), RSI=32.2, MACD_hist=-342.0; price sits at 7.1% of 42-bar range [46,411–51,692]. |
-| `b1_regime` | `CLEAR` | — | `heuristic` | 4H ATR(14)=852.8 vs 60-bar median 857.7 (0.99x). Volatility within historical baseline. |
+| `trap_16` | `CLEAR` | — | `heuristic` | 4H EMA9(48,053)<EMA21(48,628), RSI=36.5, MACD_hist=-339.2; price sits at 14.4% of 42-bar range [46,411–51,692]. |
+| `b1_regime` | `CLEAR` | — | `heuristic` | 4H ATR(14)=832.9 vs 60-bar median 852.6 (0.98x). Volatility within historical baseline. |
 | `x1_euphoria_exit` | `CLEAR` | — | `heuristic` | Bonus exit-risk check: spot -30.3% vs 200-DMA (67,980), latest 8H funding +0.0054%. |
 
 </details>
